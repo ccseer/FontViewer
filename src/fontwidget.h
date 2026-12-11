@@ -16,6 +16,7 @@ class GlyphInspectorWidget;
 class SamplePreviewTab;
 class TextPreviewTab;
 class VariableAxesBar;
+class WaterfallTab;
 class QAction;
 class QGroupBox;
 class QHBoxLayout;
@@ -32,6 +33,7 @@ class FontWidget : public QWidget {
 public:
     enum class PreviewFontRole {
         Text,
+        Waterfall,
         Sample,
         Glyph,
     };
@@ -106,6 +108,7 @@ private:
     void syncTypographyGroupVisibility();
     void updateLayoutMetrics();
     void initTextTab();
+    void initWaterfallTab();
     void initSampleTab();
     void initCharTab();
     void initGlyphTab();
@@ -116,6 +119,7 @@ private:
     QString tooltipWithShortcut(const QString &base,
                                   FontShortcutAction action) const;
     void refreshActiveTabFromAxes();
+    void refreshWaterfallTab();
     void refreshActiveTabFromFeatures();
     void refreshTextWidgetsFromFont();
     void refreshGlyphInspectorFromFont();
@@ -150,8 +154,9 @@ private:
     bool m_char_dirty                   = false;
     bool m_gi_dirty                     = false;
 
-    TextPreviewTab *m_tab_text     = nullptr;
-    SamplePreviewTab *m_tab_sample = nullptr;
+    TextPreviewTab *m_tab_text       = nullptr;
+    WaterfallTab *m_tab_waterfall    = nullptr;
+    SamplePreviewTab *m_tab_sample   = nullptr;
     CharactersTab *m_chars_tab     = nullptr;
     CharacterWidget *m_wnd_char    = nullptr;
     QWidget *m_tab_char            = nullptr;

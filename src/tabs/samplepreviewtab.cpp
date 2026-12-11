@@ -1,7 +1,5 @@
 #include "samplepreviewtab.h"
 
-#include <QApplication>
-#include <QClipboard>
 #include <QEvent>
 #include <QFontDatabase>
 #include <QFontMetrics>
@@ -11,7 +9,6 @@
 #include <QLabel>
 #include <QPainter>
 #include <QPointer>
-#include <QPushButton>
 #include <QRawFont>
 #include <QRegion>
 #include <QScrollArea>
@@ -93,22 +90,8 @@ SamplePreviewTab::SamplePreviewTab(QWidget *parent) : QWidget(parent)
     m_summary_label->setTextFormat(Qt::PlainText);
     syncCaptionFonts();
 
-    m_btn_copy_all = new fontui::CompactActionButton(tr("Copy All"), m_dpr,
-                                                     m_toolbar, false);
-    m_btn_copy_all->setObjectName(QStringLiteral("sample_copy_all_btn"));
-    m_btn_copy_all->setToolTip(tr("Copy all writing system samples"));
-    connect(m_btn_copy_all, &QPushButton::clicked, this, [this]() {
-        if (!m_all_samples.isEmpty()) {
-            QApplication::clipboard()->setText(
-                m_all_samples.join(QLatin1Char('\n')));
-            emit sigCopyToastRequested(tr("Copied all samples"));
-        }
-        emit sigInteractionClearFocus();
-    });
-
     tb_lay->addWidget(m_summary_label);
     tb_lay->addStretch(1);
-    tb_lay->addWidget(m_btn_copy_all);
 
     m_scroll = new QScrollArea(this);
     m_scroll->setObjectName(QStringLiteral("scrollArea_sample"));
@@ -174,10 +157,6 @@ void SamplePreviewTab::updateLayoutMetrics()
             fontui::dp(6, m_dpr));
         m_toolbar->layout()->setSpacing(fontui::dp(8, m_dpr));
     }
-    if (m_btn_copy_all) {
-        static_cast<fontui::CompactActionButton *>(m_btn_copy_all)
-            ->setDpr(m_dpr);
-    }
     if (m_specimen_lay) {
         const int pad_x = fontui::dp(16, m_dpr);
         const int pad_y = fontui::dp(12, m_dpr);
@@ -187,16 +166,6 @@ void SamplePreviewTab::updateLayoutMetrics()
     for (QVBoxLayout *sl : m_section_layouts) {
         if (sl) {
             sl->setSpacing(fontui::dp(6, m_dpr));
-        }
-    }
-    for (QHBoxLayout *hl : m_header_layouts) {
-        if (hl) {
-            hl->setSpacing(fontui::dp(8, m_dpr));
-        }
-    }
-    for (QPushButton *b : m_copy_buttons) {
-        if (b) {
-            static_cast<fontui::CompactActionButton *>(b)->setDpr(m_dpr);
         }
     }
     for (QWidget *d : m_dividers) {
@@ -250,15 +219,12 @@ void SamplePreviewTab::updateSample(const QString &family,
     // Preserve the top toolbar divider cleanly while rebuilding specimen items.
     QWidget *top_divider = m_dividers.isEmpty() ? nullptr : m_dividers.first();
     m_section_layouts.clear();
-    m_header_layouts.clear();
     m_ws_labels.clear();
     m_specimen_labels.clear();
-    m_copy_buttons.clear();
     m_dividers.clear();
     if (top_divider) {
         m_dividers.append(top_divider);
     }
-    m_all_samples.clear();
 
     if (m_specimen_lay) {
         while (QLayoutItem *item = m_specimen_lay->takeAt(0)) {
@@ -315,13 +281,8 @@ void SamplePreviewTab::updateSample(const QString &family,
                 ? tr("1 Writing System")
                 : tr("%1 Writing Systems").arg(entries.size()));
     }
-    if (m_btn_copy_all) {
-        m_btn_copy_all->setEnabled(!entries.isEmpty());
-    }
-
     for (int i = 0; i < entries.size(); ++i) {
         const ScriptItem &item = entries.at(i);
-        m_all_samples.append(item.sample);
 
         auto *section = new QWidget(m_specimen_host);
         section->setFocusPolicy(Qt::NoFocus);
@@ -330,30 +291,9 @@ void SamplePreviewTab::updateSample(const QString &family,
         sec_lay->setSpacing(fontui::dp(6, m_dpr));
         m_section_layouts.append(sec_lay);
 
-        auto *hdr_row = new QHBoxLayout();
-        hdr_row->setContentsMargins(0, 0, 0, 0);
-        hdr_row->setSpacing(fontui::dp(8, m_dpr));
-        m_header_layouts.append(hdr_row);
-
         auto *ws_lbl = new QLabel(item.name, section);
         ws_lbl->setTextFormat(Qt::PlainText);
         m_ws_labels.append(ws_lbl);
-
-        auto *copy_btn = new fontui::CompactActionButton(tr("Copy"), m_dpr,
-                                                         section, false);
-        copy_btn->setObjectName(QStringLiteral("sample_copy_btn"));
-        copy_btn->setToolTip(tr("Copy %1 sample").arg(item.name));
-        connect(copy_btn, &QPushButton::clicked, this,
-                [this, text = item.sample, name = item.name]() {
-                    QApplication::clipboard()->setText(text);
-                    emit sigCopyToastRequested(tr("Copied %1 sample").arg(name));
-                    emit sigInteractionClearFocus();
-                });
-        m_copy_buttons.append(copy_btn);
-
-        hdr_row->addWidget(ws_lbl);
-        hdr_row->addStretch(1);
-        hdr_row->addWidget(copy_btn);
 
         auto *spec_lbl = new QLabel(section);
         spec_lbl->setObjectName(
@@ -368,7 +308,7 @@ void SamplePreviewTab::updateSample(const QString &family,
         spec_lbl->installEventFilter(this);
         m_specimen_labels.append(spec_lbl);
 
-        sec_lay->addLayout(hdr_row);
+        sec_lay->addWidget(ws_lbl);
         sec_lay->addWidget(spec_lbl);
         m_specimen_lay->addWidget(section);
 
@@ -409,25 +349,10 @@ QPixmap SamplePreviewTab::renderPixmap(qreal dpr) const
     pix.setDevicePixelRatio(dpr);
     pix.fill(m_specimen_host->palette().color(m_specimen_host->backgroundRole()));
 
-    QVector<bool> prev_hidden;
-    prev_hidden.reserve(m_copy_buttons.size());
-    for (QPushButton *b : m_copy_buttons) {
-        prev_hidden.append(b ? b->isHidden() : true);
-        if (b) {
-            b->hide();
-        }
-    }
-
     QPainter painter(&pix);
     m_specimen_host->render(&painter, QPoint(), QRegion(),
                             QWidget::DrawChildren);
     painter.end();
-
-    for (int i = 0; i < m_copy_buttons.size(); ++i) {
-        if (QPushButton *b = m_copy_buttons.at(i)) {
-            b->setHidden(prev_hidden.at(i));
-        }
-    }
     return pix;
 }
 
@@ -446,29 +371,11 @@ bool SamplePreviewTab::prepareSvgExport(
     background_out
         = m_specimen_host->palette().color(m_specimen_host->backgroundRole());
     QPointer<QWidget> host(m_specimen_host);
-    QVector<QPointer<QPushButton>> safe_buttons;
-    safe_buttons.reserve(m_copy_buttons.size());
-    for (QPushButton *b : m_copy_buttons) {
-        safe_buttons.append(b);
-    }
-    draw_out = [host, safe_buttons](QPainter &p) {
+    draw_out = [host](QPainter &p) {
         if (!host) {
             return;
         }
-        QVector<bool> prev_hidden;
-        prev_hidden.reserve(safe_buttons.size());
-        for (const QPointer<QPushButton> &b : safe_buttons) {
-            prev_hidden.append(b ? b->isHidden() : true);
-            if (b) {
-                b->hide();
-            }
-        }
         host->render(&p, QPoint(), QRegion(), QWidget::DrawChildren);
-        for (int i = 0; i < safe_buttons.size(); ++i) {
-            if (const QPointer<QPushButton> &b = safe_buttons.at(i)) {
-                b->setHidden(prev_hidden.at(i));
-            }
-        }
     };
     return true;
 }
@@ -501,14 +408,6 @@ void SamplePreviewTab::refreshThemeVisuals()
     for (QWidget *div : m_dividers) {
         if (div) {
             div->update();
-        }
-    }
-    if (m_btn_copy_all) {
-        m_btn_copy_all->update();
-    }
-    for (QPushButton *b : m_copy_buttons) {
-        if (b) {
-            b->update();
         }
     }
 }

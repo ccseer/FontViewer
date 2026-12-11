@@ -12,7 +12,7 @@ FontViewer is a fast, native font preview plugin for [Seer](https://1218.io) —
   - **OpenType features** drawer with interactive GSUB/GPOS pills, active override counter, and one-click reset
   - **Waterfall mode** (`10–72 pt` type scale) and **Invert Preview**
   - Built-in and custom **text presets** persisted in `fontviewer.ini`
-- **Sample Tab** — multi-script specimen sections derived from the font's character coverage with one-click copy
+- **Sample Tab** — multi-script specimen sections derived from the font's character coverage
 - **Characters Tab**
   - Full **Unicode 16.0** block coverage (**338** blocks plus `Unassigned / Other`)
   - Instant search by character, hex code point (`U+XXXX` / `0xXXXX`), block name, or PostScript glyph name

@@ -1,7 +1,6 @@
 #include "textpreviewtab.h"
 
 #include <QAbstractTextDocumentLayout>
-#include <QCheckBox>
 #include <QComboBox>
 #include <QEvent>
 #include <QFontMetrics>
@@ -15,33 +14,23 @@
 #include <QPointer>
 #include <QPushButton>
 #include <QResizeEvent>
-#include <QScrollArea>
-#include <QScrollBar>
 #include <QSettings>
 #include <QSignalBlocker>
 #include <QSlider>
-#include <QStackedWidget>
 #include <QStyleOptionComboBox>
 #include <QTextDocument>
-#include <QTimer>
 #include <QVBoxLayout>
 #include <QWheelEvent>
 #include <QtMath>
 #include <QtNumeric>
 
 #include <algorithm>
-#include <iterator>
 
 #include "bars/opentypefeaturesbar.h"
 #include "fontpreviewedit.h"
 #include "fontui.h"
-#include "waterfallwidget.h"
 
 namespace {
-constexpr auto g_def_sample
-    = "It is the time you have wasted for your rose that makes your "
-      "rose so important.";
-
 constexpr auto g_preset_pangram = "The quick brown fox jumps over the lazy dog.";
 constexpr auto g_preset_paragraph
     = "It is the time you have wasted for your rose that makes your rose so "
@@ -50,7 +39,6 @@ constexpr auto g_preset_paragraph
       "there is nothing left to take away.";
 constexpr auto g_preset_symbols = "0123456789 1/2 3/4 fi fl -> != ===";
 
-constexpr int kWaterfallSizes[] = {10, 12, 14, 16, 18, 24, 28, 36, 48, 72};
 constexpr int kMaxCustomPresetTitleChars = 20;
 
 QString truncatePreservingSurrogates(const QString &text, int max_chars)
@@ -139,7 +127,6 @@ public:
                 QPushButton *aa_btn,
                 QPushButton *features_btn,
                 QPushButton *invert_btn,
-                QCheckBox *waterfall_chk,
                 QPushButton *reset_btn,
                 QFrame *aa_panel,
                 QWidget *parent = nullptr)
@@ -150,7 +137,6 @@ public:
           m_aa_btn(aa_btn),
           m_features_btn(features_btn),
           m_invert_btn(invert_btn),
-          m_waterfall_chk(waterfall_chk),
           m_reset_btn(reset_btn),
           m_aa_panel(aa_panel)
     {
@@ -163,7 +149,6 @@ public:
                            m_space_host, static_cast<QWidget *>(m_aa_btn),
                            static_cast<QWidget *>(m_features_btn),
                            static_cast<QWidget *>(m_invert_btn),
-                           static_cast<QWidget *>(m_waterfall_chk),
                            static_cast<QWidget *>(m_reset_btn)}) {
             if (w) {
                 w->setParent(this);
@@ -210,10 +195,9 @@ public:
              {static_cast<QWidget *>(m_preset), static_cast<QWidget *>(m_aa_btn),
               static_cast<QWidget *>(m_features_btn),
               static_cast<QWidget *>(m_invert_btn),
-              static_cast<QWidget *>(m_waterfall_chk),
               static_cast<QWidget *>(m_reset_btn)}) {
             if (w && (w == m_preset || w == m_aa_btn || w == m_invert_btn
-                      || w == m_waterfall_chk || isWidgetShown(w))) {
+                      || isWidgetShown(w))) {
                 max_item_w = qMax(max_item_w, w->minimumSizeHint().width());
             }
         }
@@ -297,7 +281,6 @@ private:
             h = qMax(h, m_features_btn->sizeHint().height());
         }
         h = qMax(h, m_invert_btn->sizeHint().height());
-        h = qMax(h, m_waterfall_chk->sizeHint().height());
         if (m_reset_btn) {
             h = qMax(h, m_reset_btn->sizeHint().height());
         }
@@ -315,8 +298,7 @@ private:
                 + m_line_host->sizeHint().width()
                 + sliderGroupGapExtra()
                 + m_space_host->sizeHint().width()
-                + m_invert_btn->sizeHint().width()
-                + m_waterfall_chk->sizeHint().width() + m_h_spacing * 4;
+                + m_invert_btn->sizeHint().width() + m_h_spacing * 4;
         if (isWidgetShown(m_features_btn)) {
             w += m_features_btn->sizeHint().width() + m_h_spacing;
         }
@@ -377,7 +359,6 @@ private:
             flow_widgets.append(m_features_btn);
         }
         flow_widgets.append(m_invert_btn);
-        flow_widgets.append(m_waterfall_chk);
         if (isWidgetShown(m_reset_btn)) {
             flow_widgets.append(m_reset_btn);
         }
@@ -447,7 +428,6 @@ private:
     QPushButton *m_aa_btn      = nullptr;
     QPushButton *m_features_btn = nullptr;
     QPushButton *m_invert_btn  = nullptr;
-    QCheckBox *m_waterfall_chk = nullptr;
     QPushButton *m_reset_btn   = nullptr;
     QFrame *m_aa_panel                  = nullptr;
     QVBoxLayout *m_aa_layout            = nullptr;
@@ -643,10 +623,6 @@ TextPreviewTab::TextPreviewTab(QWidget *parent) : QWidget(parent)
     m_btn_invert->setFocusPolicy(Qt::NoFocus);
     m_btn_invert->setToolTip(tr("Swap preview foreground and background"));
 
-    m_chk_waterfall = new QCheckBox(tr("Waterfall"), this);
-    m_chk_waterfall->setFocusPolicy(Qt::NoFocus);
-    m_chk_waterfall->setToolTip(tr("Show the type-scale waterfall"));
-
     m_btn_reset = new fontui::CompactActionButton(tr("Reset"), m_dpr,
                                                   this, false);
     m_btn_reset->setObjectName(QStringLiteral("text_toolbar_reset_btn"));
@@ -654,8 +630,8 @@ TextPreviewTab::TextPreviewTab(QWidget *parent) : QWidget(parent)
     m_btn_reset->hide();
 
     m_toolbar = new TextToolbar(m_combo_preset, line_host, space_host, m_btn_aa,
-                                m_btn_features, m_btn_invert, m_chk_waterfall,
-                                m_btn_reset, m_aa_panel, this);
+                                m_btn_features, m_btn_invert, m_btn_reset,
+                                m_aa_panel, this);
     static_cast<TextToolbar *>(m_toolbar)->setOnLayoutChanged([this]() {
         if (m_aa_panel && m_aa_panel->isVisible()) {
             repositionAaPanel();
@@ -674,29 +650,9 @@ TextPreviewTab::TextPreviewTab(QWidget *parent) : QWidget(parent)
     auto *frame     = new fontui::SurfaceFrame(m_surface_host);
     m_surface_frame = frame;
 
-    m_stack = new QStackedWidget(frame);
-    m_stack->setFocusPolicy(Qt::NoFocus);
+    m_edit = new FontPreviewEdit(frame);
 
-    m_edit = new FontPreviewEdit(m_stack);
-    m_stack->addWidget(m_edit);
-
-    m_scroll_waterfall = new QScrollArea(m_stack);
-    m_scroll_waterfall->setObjectName(QStringLiteral("text_waterfall_scroll"));
-    m_scroll_waterfall->setFrameShape(QFrame::NoFrame);
-    m_scroll_waterfall->setWidgetResizable(true);
-    m_scroll_waterfall->verticalScrollBar()->setProperty("is_readonly", true);
-    m_scroll_waterfall->horizontalScrollBar()->setProperty("is_readonly",
-                                                           true);
-    m_scroll_waterfall->setFocusPolicy(Qt::NoFocus);
-    m_scroll_waterfall->installEventFilter(this);
-    m_waterfall = new WaterfallWidget(m_scroll_waterfall);
-    m_waterfall->setFontProvider([this](int pt) {
-        return m_font_provider ? m_font_provider(pt) : QFont();
-    });
-    m_scroll_waterfall->setWidget(m_waterfall);
-    m_stack->addWidget(m_scroll_waterfall);
-
-    frame->addContent(m_stack);
+    frame->addContent(m_edit);
     surface_lay->addWidget(frame);
 
     layout->addWidget(m_toolbar, 0, 0);
@@ -721,16 +677,6 @@ TextPreviewTab::TextPreviewTab(QWidget *parent) : QWidget(parent)
                     static_cast<fontui::SurfaceFrame *>(m_surface_frame)
                         ->setFocused(focused);
                 }
-            });
-    connect(m_waterfall, &WaterfallWidget::sigSizeClicked, this,
-            [this](int pt) {
-                emit sigSizeClicked(pt);
-                emit sigInteractionClearFocus();
-            });
-    connect(m_waterfall, &WaterfallWidget::sigZoomRequested, this,
-            [this](int steps) {
-                emit sigZoomRequested(steps);
-                emit sigInteractionClearFocus();
             });
     connect(m_slider_line, &QSlider::valueChanged, this, [this](int value) {
         setLineHeight(value / 10.0);
@@ -771,13 +717,7 @@ TextPreviewTab::TextPreviewTab(QWidget *parent) : QWidget(parent)
     connect(m_features_bar, &OpenTypeFeaturesBar::sigInteractionClearFocus,
             this, &TextPreviewTab::sigInteractionClearFocus);
     connect(m_btn_invert, &QPushButton::toggled, this, [this](bool on) {
-        m_invert_preview = on;
-        applyInvertPreview();
-        updateResetButtonState();
-        emit sigInteractionClearFocus();
-    });
-    connect(m_chk_waterfall, &QCheckBox::toggled, this, [this](bool on) {
-        setWaterfallEnabled(on);
+        setInvertPreview(on);
         emit sigInteractionClearFocus();
     });
     connect(m_btn_reset, &QPushButton::clicked, this, [this]() {
@@ -838,9 +778,6 @@ void TextPreviewTab::updateLayoutMetrics()
     if (m_combo_preset) {
         static_cast<PresetComboBox *>(m_combo_preset)->setDpr(m_dpr);
         fontui::fitComboBoxToContents(m_combo_preset, m_dpr);
-    }
-    if (m_waterfall) {
-        m_waterfall->setDpr(m_dpr);
     }
     auto rescale_slider_host = [this](QSlider *slider, QLabel *val_lbl) {
         if (slider && slider->parentWidget()) {
@@ -925,11 +862,6 @@ void TextPreviewTab::syncFeaturesDrawerState()
     }
 }
 
-void TextPreviewTab::setFontProvider(FontProvider provider)
-{
-    m_font_provider = std::move(provider);
-}
-
 void TextPreviewTab::loadPresets(QSettings &ini)
 {
     ini.beginGroup(QStringLiteral("Presets"));
@@ -1010,22 +942,10 @@ void TextPreviewTab::setCustomPresets(const QVector<CustomPreset> &presets)
     refreshToolbarAndAaPanel();
 }
 
-void TextPreviewTab::applyFont(const QFont &text_font, int current_pt)
+void TextPreviewTab::applyFont(const QFont &text_font)
 {
-    m_current_pt = current_pt;
     if (m_edit) {
         m_edit->setFont(text_font);
-    }
-    syncWaterfall();
-    if (m_waterfall) {
-        m_waterfall->refreshFont();
-    }
-    if (m_waterfall_enabled) {
-        m_waterfall_needs_scroll = true;
-        ensureWaterfallRowVisible(m_current_pt);
-        if (m_waterfall_needs_scroll) {
-            ensureWaterfallRowVisibleLater();
-        }
     }
 }
 
@@ -1051,7 +971,7 @@ void TextPreviewTab::setCurrentText(const QString &t)
     m_last_edited = t;
     ensureRecentItem();
     m_edit->setPreviewText(t);
-    syncWaterfall();
+    emit sigPreviewTextChanged(t);
     updateResetButtonState();
 }
 
@@ -1103,46 +1023,9 @@ void TextPreviewTab::setLetterSpacing(qreal s)
     updateResetButtonState();
 }
 
-void TextPreviewTab::setWaterfallEnabled(bool on)
-{
-    m_waterfall_enabled = on;
-    if (m_chk_waterfall && m_chk_waterfall->isChecked() != on) {
-        QSignalBlocker blocker(m_chk_waterfall);
-        m_chk_waterfall->setChecked(on);
-    }
-    if (m_stack) {
-        m_stack->setCurrentIndex(on ? 1 : 0);
-    }
-    if (m_surface_frame) {
-        static_cast<fontui::SurfaceFrame *>(m_surface_frame)
-            ->setWaterfallActive(on);
-    }
-    if (m_line_host) {
-        m_line_host->setEnabled(!on);
-        const QString tip = on ? tr("Line height is unavailable in Waterfall mode")
-                               : tr("Line height");
-        m_line_host->setToolTip(tip);
-        if (m_slider_line) {
-            m_slider_line->setToolTip(tip);
-        }
-    }
-    if (on) {
-        emit sigInteractionClearFocus();
-        syncWaterfall();
-        m_waterfall_needs_scroll = true;
-        ensureWaterfallRowVisible(m_current_pt);
-        if (m_waterfall_needs_scroll) {
-            ensureWaterfallRowVisibleLater();
-        }
-    }
-    else {
-        m_waterfall_needs_scroll = false;
-    }
-    updateResetButtonState();
-}
-
 void TextPreviewTab::setInvertPreview(bool on)
 {
+    const bool changed = (m_invert_preview != on);
     m_invert_preview = on;
     if (m_btn_invert && m_btn_invert->isChecked() != on) {
         QSignalBlocker blocker(m_btn_invert);
@@ -1150,6 +1033,9 @@ void TextPreviewTab::setInvertPreview(bool on)
     }
     applyInvertPreview();
     updateResetButtonState();
+    if (changed) {
+        emit sigInvertPreviewChanged(on);
+    }
 }
 
 void TextPreviewTab::applyInvertPreview()
@@ -1180,52 +1066,19 @@ void TextPreviewTab::applyInvertPreview()
         static_cast<fontui::SurfaceFrame *>(m_surface_frame)
             ->setInverted(m_invert_preview);
     }
-    if (m_waterfall) {
-        m_waterfall->setInverted(m_invert_preview);
-    }
-}
-
-void TextPreviewTab::updateWaterfall()
-{
-    if (m_waterfall) {
-        m_waterfall->update();
-    }
-    if (m_surface_frame) {
-        m_surface_frame->update();
-    }
-}
-
-void TextPreviewTab::syncStackIndex()
-{
-    if (m_stack) {
-        m_stack->setCurrentIndex(m_waterfall_enabled ? 1 : 0);
-    }
-    if (m_surface_frame) {
-        static_cast<fontui::SurfaceFrame *>(m_surface_frame)
-            ->setWaterfallActive(m_waterfall_enabled);
-    }
 }
 
 void TextPreviewTab::updateShortcutTooltips(const QString &invert_hint,
-                                            const QString &waterfall_hint,
                                             const QString &reset_ot_hint)
 {
-    m_invert_hint    = invert_hint;
-    m_waterfall_hint = waterfall_hint;
-    m_reset_ot_hint  = reset_ot_hint;
+    m_invert_hint   = invert_hint;
+    m_reset_ot_hint = reset_ot_hint;
     if (m_btn_invert) {
         const QString base = tr("Swap preview foreground and background");
         m_btn_invert->setToolTip(
             invert_hint.isEmpty()
                 ? base
                 : QStringLiteral("%1 (%2)").arg(base, invert_hint));
-    }
-    if (m_chk_waterfall) {
-        const QString base = tr("Show the type-scale waterfall");
-        m_chk_waterfall->setToolTip(
-            waterfall_hint.isEmpty()
-                ? base
-                : QStringLiteral("%1 (%2)").arg(base, waterfall_hint));
     }
     if (m_features_bar) {
         m_features_bar->setResetShortcutHint(reset_ot_hint);
@@ -1282,20 +1135,6 @@ QVector<QPushButton *> TextPreviewTab::featurePillButtons() const
 
 QPixmap TextPreviewTab::renderPixmap(qreal dpr) const
 {
-    if (m_waterfall_enabled && m_waterfall) {
-        const QSize logical = m_waterfall->contentSize();
-        QPixmap pix(
-            QSize(qCeil(logical.width() * dpr), qCeil(logical.height() * dpr)));
-        if (!pix.isNull()) {
-            pix.setDevicePixelRatio(dpr);
-            pix.fill(m_waterfall->baseColor());
-            QPainter painter(&pix);
-            m_waterfall->renderContent(&painter);
-            painter.end();
-        }
-        return pix;
-    }
-
     const QSizeF doc_size = prepareEditDocumentSize();
     if (doc_size.isEmpty() || !m_edit) {
         return {};
@@ -1320,17 +1159,6 @@ bool TextPreviewTab::prepareSvgExport(
     QColor &background_out,
     std::function<void(QPainter &)> &draw_out) const
 {
-    if (m_waterfall_enabled && m_waterfall) {
-        size_out       = m_waterfall->contentSize();
-        background_out = m_waterfall->baseColor();
-        QPointer<WaterfallWidget> safe_wf(m_waterfall);
-        draw_out = [safe_wf](QPainter &p) {
-            if (safe_wf) {
-                safe_wf->renderContent(&p);
-            }
-        };
-        return true;
-    }
     if (m_edit) {
         const QSizeF doc_size = prepareEditDocumentSize();
         size_out = QSize(qCeil(doc_size.width()), qCeil(doc_size.height()));
@@ -1357,7 +1185,6 @@ void TextPreviewTab::changeEvent(QEvent *event)
     else if (event->type() == QEvent::PaletteChange
              || event->type() == QEvent::ApplicationPaletteChange) {
         applyInvertPreview();
-        updateWaterfall();
         if (m_features_bar) {
             m_features_bar->applyPalette();
         }
@@ -1386,13 +1213,6 @@ void TextPreviewTab::resizeEvent(QResizeEvent *event)
 
 bool TextPreviewTab::eventFilter(QObject *watched, QEvent *event)
 {
-    if (watched == m_scroll_waterfall && event->type() == QEvent::Show) {
-        if (m_waterfall_enabled && m_waterfall_needs_scroll) {
-            ensureWaterfallRowVisibleLater();
-        }
-        return false;
-    }
-
     if (event->type() == QEvent::Wheel) {
         if (watched == m_slider_line || watched == m_slider_space
             || watched == m_combo_preset) {
@@ -1420,8 +1240,7 @@ void TextPreviewTab::onPresetChanged(int index)
     }
 
     m_edit->setPreviewText(text);
-    syncWaterfall();
-    updateWaterfall();
+    emit sigPreviewTextChanged(text);
     updateResetButtonState();
     emit sigInteractionClearFocus();
 }
@@ -1459,11 +1278,7 @@ void TextPreviewTab::onUserEdited()
     }
     m_last_edited = m_edit->toPlainText();
     ensureRecentItem();
-
-    if (m_waterfall_enabled) {
-        syncWaterfall();
-        updateWaterfall();
-    }
+    emit sigPreviewTextChanged(m_last_edited);
     updateResetButtonState();
 }
 
@@ -1471,8 +1286,7 @@ bool TextPreviewTab::hasCustomState() const
 {
     return !qFuzzyCompare(m_line_height, 1.4)
            || !qFuzzyIsNull(m_letter_spacing)
-           || m_invert_preview
-           || m_waterfall_enabled;
+           || m_invert_preview;
 }
 
 void TextPreviewTab::updateResetButtonState()
@@ -1493,83 +1307,7 @@ void TextPreviewTab::resetPreviewSettings()
     setLineHeight(1.4);
     setLetterSpacing(0.0);
     setInvertPreview(false);
-    setWaterfallEnabled(false);
     updateResetButtonState();
-}
-
-QString TextPreviewTab::waterfallText() const
-{
-    QString text = m_edit ? m_edit->toPlainText().trimmed() : QString();
-    const int newline = text.indexOf(QLatin1Char('\n'));
-    if (newline >= 0) {
-        text = text.left(newline).trimmed();
-    }
-    if (text.isEmpty()) {
-        text = QString::fromUtf8(g_def_sample);
-    }
-    return text;
-}
-
-QVector<int> TextPreviewTab::waterfallSizes() const
-{
-    QVector<int> sizes(std::begin(kWaterfallSizes), std::end(kWaterfallSizes));
-    if (m_current_pt > 0 && !sizes.contains(m_current_pt)) {
-        sizes.append(m_current_pt);
-    }
-    std::sort(sizes.begin(), sizes.end());
-    return sizes;
-}
-
-void TextPreviewTab::syncWaterfall()
-{
-    if (!m_waterfall) {
-        return;
-    }
-    m_waterfall->setSizes(waterfallSizes());
-    m_waterfall->setCurrentSize(m_current_pt);
-    m_waterfall->setPreviewText(waterfallText());
-}
-
-void TextPreviewTab::ensureWaterfallRowVisible(int pt)
-{
-    if (!m_scroll_waterfall || !m_waterfall || !m_waterfall_enabled) {
-        return;
-    }
-    const QRectF row = m_waterfall->rowRect(pt);
-    if (!row.isValid()) {
-        return;
-    }
-    QScrollBar *bar  = m_scroll_waterfall->verticalScrollBar();
-    const int page_h = m_scroll_waterfall->viewport()->height();
-    if (page_h <= 0 || !m_scroll_waterfall->isVisible()) {
-        return;
-    }
-    m_waterfall_needs_scroll = false;
-    const int top            = int(row.top());
-    const int bottom         = int(row.bottom());
-    const int pad            = fontui::dp(8, m_dpr);
-    if (top < bar->value()) {
-        bar->setValue(qMax(0, top - pad));
-    }
-    else if (bottom > bar->value() + page_h) {
-        bar->setValue(bottom - page_h + pad);
-    }
-}
-
-void TextPreviewTab::ensureWaterfallRowVisibleLater()
-{
-    if (m_ensure_pending) {
-        return;
-    }
-    m_ensure_pending = true;
-    // The row list can grow while a size is being applied (a custom size is
-    // inserted on the fly). QScrollArea only refreshes its scroll bar range when
-    // the child's posted LayoutRequest is processed, so a synchronous call here
-    // would clamp against the previous range.
-    QTimer::singleShot(0, this, [this]() {
-        m_ensure_pending = false;
-        ensureWaterfallRowVisible(m_current_pt);
-    });
 }
 
 void TextPreviewTab::repositionAaPanel()

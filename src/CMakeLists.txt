@@ -108,6 +108,8 @@ set(FONTVIEWER_SOURCES
     tabs/samplepreviewtab.h
     tabs/textpreviewtab.cpp
     tabs/textpreviewtab.h
+    tabs/waterfalltab.cpp
+    tabs/waterfalltab.h
     tabs/waterfallwidget.cpp
     tabs/waterfallwidget.h
     ${seersdk_SOURCE_DIR}/seer/viewerbase.h

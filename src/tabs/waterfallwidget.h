@@ -27,6 +27,10 @@ public:
     {
         return m_inverted;
     }
+    QString previewText() const
+    {
+        return m_text;
+    }
 
     QVector<int> sizes() const
     {
@@ -42,6 +46,7 @@ public:
     void renderContent(QPainter *painter);
 
     QSize sizeHint() const override;
+    QFont rowFont(int pt) const;
 
     Q_SIGNAL void sigSizeClicked(int pt);
     Q_SIGNAL void sigZoomRequested(int steps);
@@ -60,7 +65,6 @@ private:
     };
 
     void relayout();
-    QFont rowFont(int pt) const;
     QString sizeLabel(int pt) const;
     QColor textColor() const;
     QColor mutedTextColor() const;

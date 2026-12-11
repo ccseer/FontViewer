@@ -17,23 +17,18 @@
 
 class FontPreviewEdit;
 class OpenTypeFeaturesBar;
-class WaterfallWidget;
-class QCheckBox;
 class QComboBox;
 class QFrame;
 class QLabel;
 class QPainter;
 class QPushButton;
-class QScrollArea;
 class QSettings;
 class QSlider;
-class QStackedWidget;
 
 class TextPreviewTab : public QWidget {
     Q_OBJECT
 
 public:
-    using FontProvider = std::function<QFont(int)>;
     struct CustomPreset {
         QString title;
         QString content;
@@ -42,10 +37,9 @@ public:
     explicit TextPreviewTab(QWidget *parent = nullptr);
 
     void setDpr(qreal dpr);
-    void setFontProvider(FontProvider provider);
     void loadPresets(QSettings &ini);
     void setCustomPresets(const QVector<CustomPreset> &presets);
-    void applyFont(const QFont &text_font, int current_pt);
+    void applyFont(const QFont &text_font);
     void clearUndoHistory();
     void closeAaPanel();
 
@@ -68,12 +62,6 @@ public:
         return m_letter_spacing;
     }
 
-    void setWaterfallEnabled(bool on);
-    bool isWaterfallEnabled() const
-    {
-        return m_waterfall_enabled;
-    }
-
     void setInvertPreview(bool on);
     bool isInvertPreview() const
     {
@@ -81,10 +69,7 @@ public:
     }
 
     void applyInvertPreview();
-    void updateWaterfall();
-    void syncStackIndex();
     void updateShortcutTooltips(const QString &invert_hint,
-                                const QString &waterfall_hint,
                                 const QString &reset_ot_hint = {});
 
     void setOpenTypeFeatures(const QVector<FontFeatureInfo> &features);
@@ -105,11 +90,12 @@ public:
                           std::function<void(QPainter &)> &draw_out) const;
 
     Q_SIGNAL void sigToast(const QString &msg);
-    Q_SIGNAL void sigSizeClicked(int pt);
+    Q_SIGNAL void sigPreviewTextChanged(const QString &text);
     Q_SIGNAL void sigZoomRequested(int steps);
     Q_SIGNAL void sigLetterSpacingChanged(qreal s);
     Q_SIGNAL void sigFeaturesChanged();
     Q_SIGNAL void sigInteractionClearFocus();
+    Q_SIGNAL void sigInvertPreviewChanged(bool on);
 
 protected:
     void changeEvent(QEvent *event) override;
@@ -120,13 +106,8 @@ private:
     void onPresetChanged(int index);
     void ensureRecentItem();
     void onUserEdited();
-    void syncWaterfall();
-    void ensureWaterfallRowVisible(int pt);
-    void ensureWaterfallRowVisibleLater();
     void repositionAaPanel();
 
-    QVector<int> waterfallSizes() const;
-    QString waterfallText() const;
     QSizeF prepareEditDocumentSize() const;
     void drawEditDocument(QPainter &painter, const QSizeF &doc_size) const;
     void updateLayoutMetrics();
@@ -136,14 +117,9 @@ private:
     void updateResetButtonState();
     void resetPreviewSettings();
 
-    FontProvider m_font_provider;
-    int m_current_pt = 16;
-    qreal m_dpr      = 1.0;
+    qreal m_dpr = 1.0;
 
     FontPreviewEdit *m_edit             = nullptr;
-    WaterfallWidget *m_waterfall        = nullptr;
-    QScrollArea *m_scroll_waterfall     = nullptr;
-    QStackedWidget *m_stack             = nullptr;
     QWidget *m_surface_frame            = nullptr;
     QWidget *m_surface_host             = nullptr;
     QComboBox *m_combo_preset           = nullptr;
@@ -159,18 +135,13 @@ private:
     QFrame *m_aa_panel                  = nullptr;
     QWidget *m_toolbar                  = nullptr;
     OpenTypeFeaturesBar *m_features_bar = nullptr;
-    QCheckBox *m_chk_waterfall          = nullptr;
 
-    bool m_waterfall_enabled      = false;
-    bool m_invert_preview         = false;
-    bool m_features_expanded      = false;
-    bool m_recent_present         = false;
-    bool m_ensure_pending         = false;
-    bool m_waterfall_needs_scroll = false;
-    qreal m_line_height           = 1.4;
-    qreal m_letter_spacing        = 0.0;
+    bool m_invert_preview    = false;
+    bool m_features_expanded = false;
+    bool m_recent_present    = false;
+    qreal m_line_height      = 1.4;
+    qreal m_letter_spacing   = 0.0;
     QString m_last_edited;
     QString m_invert_hint;
-    QString m_waterfall_hint;
     QString m_reset_ot_hint;
 };

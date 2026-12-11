@@ -69,6 +69,7 @@
 #include "tabs/glyphinspectorwidget.h"
 #include "tabs/samplepreviewtab.h"
 #include "tabs/textpreviewtab.h"
+#include "tabs/waterfalltab.h"
 #include "tabs/waterfallwidget.h"
 
 namespace {
@@ -215,6 +216,8 @@ private slots:
     void waterfallSplitsBareAndCtrlWheel();
     void waterfallInvertedMutedLabelContrastsWithBase();
     void waterfallRefreshFontUpdatesLayout();
+    void waterfallTabSyncsTextOnly();
+    void waterfallInversionFollowsTextToolbar();
 
     void fontSizeOutOfRangeFallsBack();
     void nonFiniteSpacingMetricsFallBack();
@@ -285,7 +288,7 @@ private slots:
     void charactersOptimizationsAndStripElide();
     void glyphGuideToggleAnimationAndImmediateLogicalCache();
     void charactersGlyphNameLookupAndKeyboardNavigation();
-    void sampleTabScriptSectionsCopyAndIsolation();
+    void sampleTabScriptSectionsAndIsolation();
     void charactersHostContractToolbarWrapAndSelectionBounds();
     void characterGridModelHexWordLookupAndUnassigned();
     void glyphInspectorLongNameOverflowFontClearAndEngineEdgeCases();
@@ -605,6 +608,119 @@ void ViewerTest::waterfallRefreshFontUpdatesLayout()
     scale = 4;
     wf.refreshFont();
     QVERIFY(wf.contentSize().height() > initial_h);
+}
+
+void ViewerTest::waterfallTabSyncsTextOnly()
+{
+    const QString font_path = fixturePath("Roboto-VariableFont_wdth,wght.ttf");
+    QVERIFY(!font_path.isEmpty());
+
+    FontWidget view;
+    QVERIFY(view.init(font_path));
+    auto *tabs     = view.findChild<QTabWidget *>();
+    auto *text_tab = view.findChild<TextPreviewTab *>();
+    auto *wf_tab   = view.findChild<WaterfallTab *>();
+    auto *wf       = view.findChild<WaterfallWidget *>();
+    QVERIFY(tabs != nullptr && text_tab != nullptr && wf_tab != nullptr
+            && wf != nullptr);
+    QCOMPARE(tabs->indexOf(wf_tab), 1);
+
+    // The initial tab layout must retain the same surface margins as the Text
+    // preview even when the DPR never changes from its default.
+    WaterfallTab standalone;
+    QVERIFY(standalone.layout() != nullptr);
+    const QMargins initial_margins = standalone.layout()->contentsMargins();
+    QCOMPARE(initial_margins.left(), 8);
+    QCOMPARE(initial_margins.top(), 2);
+    QCOMPARE(initial_margins.right(), 8);
+    QCOMPARE(initial_margins.bottom(), 8);
+
+    // Text content follows the Text tab: first non-empty line, trimmed.
+    view.setCurrentText(QStringLiteral("  Pangram row  \n  ignored row  "));
+    QApplication::processEvents();
+    QCOMPARE(wf->previewText(), QStringLiteral("Pangram row"));
+
+    // Letter spacing and OpenType overrides stay Text-tab only.
+    view.setFeatureEnabled(QByteArrayLiteral("smcp"), true);
+    view.setLetterSpacing(2.5);
+    QApplication::processEvents();
+
+    auto *edit = text_tab->findChild<FontPreviewEdit *>();
+    QVERIFY(edit != nullptr);
+    QVERIFY(!qFuzzyIsNull(edit->font().letterSpacing()));
+    const auto smcp_tag = QFont::Tag::fromString(QByteArrayLiteral("smcp"));
+    QVERIFY(smcp_tag.has_value()
+            && edit->font().featureTags().contains(*smcp_tag));
+
+    const QFont wf_font = wf->rowFont(24);
+    QVERIFY(qFuzzyIsNull(wf_font.letterSpacing()));
+    QVERIFY(wf_font.featureTags().isEmpty());
+
+    // Editing the Text tab still reaches the Waterfall tab afterwards.
+    view.setCurrentText(QStringLiteral("After spacing"));
+    QApplication::processEvents();
+    QCOMPARE(wf->previewText(), QStringLiteral("After spacing"));
+
+    // Changing family/style while the Waterfall tab is active must refresh its
+    // rows, without pulling Text-tab spacing or feature overrides back in.
+    view.setWaterfallEnabled(true);
+    auto *style_cb = view.findChild<QComboBox *>(
+        QStringLiteral("comboBox_style"));
+    QVERIFY(style_cb != nullptr);
+    const int bold_idx = style_cb->findText(QStringLiteral("Bold"));
+    QVERIFY(bold_idx >= 0);
+    style_cb->setCurrentIndex(bold_idx);
+    QApplication::processEvents();
+    QVERIFY(wf->rowFont(24).variableAxisValue("wght") > 600.0f);
+    QVERIFY(qFuzzyIsNull(wf->rowFont(24).letterSpacing()));
+    QVERIFY(wf->rowFont(24).featureTags().isEmpty());
+}
+
+void ViewerTest::waterfallInversionFollowsTextToolbar()
+{
+    const QString font_path = fixturePath("Roboto-VariableFont_wdth,wght.ttf");
+    QVERIFY(!font_path.isEmpty());
+
+    FontWidget view;
+    QVERIFY(view.init(font_path));
+    auto *text_tab = view.findChild<TextPreviewTab *>();
+    auto *wf       = view.findChild<WaterfallWidget *>();
+    QVERIFY(text_tab != nullptr && wf != nullptr);
+
+    QPushButton *invert_btn = nullptr;
+    const auto buttons      = text_tab->findChildren<QPushButton *>();
+    for (QPushButton *btn : buttons) {
+        if (btn->isCheckable()
+            && btn->text().contains(QStringLiteral("Invert"),
+                                    Qt::CaseInsensitive)) {
+            invert_btn = btn;
+            break;
+        }
+    }
+    QVERIFY(invert_btn != nullptr);
+    auto *reset_btn = text_tab->findChild<QPushButton *>(
+        QStringLiteral("text_toolbar_reset_btn"));
+    QVERIFY(reset_btn != nullptr);
+
+    QVERIFY(!view.isInvertPreview());
+    QVERIFY(!wf->isInverted());
+
+    invert_btn->click();
+    QApplication::processEvents();
+    QVERIFY(view.isInvertPreview());
+    QVERIFY(wf->isInverted());
+
+    reset_btn->click();
+    QApplication::processEvents();
+    QVERIFY(!view.isInvertPreview());
+    QVERIFY(!wf->isInverted());
+
+    view.setInvertPreview(true);
+    QVERIFY(view.isInvertPreview());
+    QVERIFY(wf->isInverted());
+    view.setInvertPreview(false);
+    QVERIFY(!view.isInvertPreview());
+    QVERIFY(!wf->isInverted());
 }
 
 void ViewerTest::fontSizeOutOfRangeFallsBack()
@@ -1194,7 +1310,7 @@ void ViewerTest::copyAndSvgMatchThemeAndInvertColorsWithoutFocusRing()
     // Verify Sample tab dark export uses Window background rather than Base.
     auto *tabs = view.findChild<QTabWidget *>();
     QVERIFY(tabs != nullptr);
-    tabs->setCurrentIndex(1);
+    tabs->setCurrentWidget(view.findChild<SamplePreviewTab *>());
     const QPalette dark_pal = makeThemePalette(true);
     view.setPalette(dark_pal);
     view.updateTheme(1);
@@ -1396,11 +1512,11 @@ void ViewerTest::inspectorEngineTracksMvarDecorationMetrics()
     QVERIFY(char_wgt != nullptr);
     QVERIFY(gi != nullptr);
 
-    tabs->setCurrentIndex(2);
+    tabs->setCurrentIndex(3);
     QApplication::processEvents();
     emit char_wgt->selectionChangedCodePoint(quint32('A'));
     QApplication::processEvents();
-    tabs->setCurrentIndex(3);
+    tabs->setCurrentIndex(4);
     QApplication::processEvents();
 
     QCOMPARE(gi->decorationMetrics().strikeout_pos, heavy_deco.strikeout_pos);
@@ -1707,7 +1823,7 @@ void ViewerTest::variableAxisDragDefersHiddenCharactersRebuild()
              initial_char_wght);
 
     // Entering Characters tab applies the deferred font update with Glyph role.
-    tabs->setCurrentIndex(2);
+    tabs->setCurrentIndex(3);
     QApplication::processEvents();
     QVERIFY(char_wgt->currentFont().variableAxisValue("wght") > 800.0f);
     QVERIFY(qFuzzyIsNull(char_wgt->currentFont().letterSpacing()));
@@ -2419,11 +2535,11 @@ void ViewerTest::openTypePillsIsolationSpacingResetAndNonPersistence()
         // stay untouched by OpenType feature toggles.
         QCOMPARE(char_wgt->currentFont().family(), edit->font().family());
         QVERIFY(char_wgt->currentFont().featureTags().isEmpty());
-        tabs->setCurrentIndex(2);
+        tabs->setCurrentIndex(3);
         QApplication::processEvents();
         emit char_wgt->selectionChangedCodePoint(quint32('A'));
         QApplication::processEvents();
-        tabs->setCurrentIndex(3);
+        tabs->setCurrentIndex(4);
         QApplication::processEvents();
         QCOMPARE(gi->currentFont().family(), edit->font().family());
         QVERIFY(gi->currentFont().featureTags().isEmpty());
@@ -2647,10 +2763,10 @@ void ViewerTest::glyphOutlineExtractionMatchesQtAndVariableAxes()
     QVERIFY(char_wgt != nullptr);
     QVERIFY(gi != nullptr);
     QVERIFY(tabs != nullptr);
-    tabs->setCurrentIndex(2);
+    tabs->setCurrentIndex(3);
     QApplication::processEvents();
     gi->setShowOutlinePoints(true);
-    tabs->setCurrentIndex(3);
+    tabs->setCurrentIndex(4);
     QApplication::processEvents();
 
     // Toggle an OT feature if available to ensure GlyphPreviewWidget stays
@@ -2795,7 +2911,7 @@ void ViewerTest::glyphInspectorShowOutlinePointsUiAndIniPersistence()
         viewer.resize(900, 900);
         viewer.show();
         QVERIFY(QTest::qWaitForWindowExposed(&viewer));
-        tabs->setCurrentIndex(3);
+        tabs->setCurrentIndex(4);
         QApplication::processEvents();
         if (auto *sa = qobject_cast<QScrollArea *>(tabs->currentWidget())) {
             sa->ensureWidgetVisible(preview);
@@ -3519,11 +3635,11 @@ void ViewerTest::shortcutsExecuteActionsWhileFocusedEditorAcceptsText()
     QCOMPARE(fw->getCurrentFontSize(), initial_pt);
 
     QTest::keyClick(&viewer, Qt::Key_2, Qt::ControlModifier);
-    QCOMPARE(tabs->currentIndex(), 1);
-    QTest::keyClick(&viewer, Qt::Key_3, Qt::ControlModifier);
     QCOMPARE(tabs->currentIndex(), 2);
-    QTest::keyClick(&viewer, Qt::Key_4, Qt::ControlModifier);
+    QTest::keyClick(&viewer, Qt::Key_3, Qt::ControlModifier);
     QCOMPARE(tabs->currentIndex(), 3);
+    QTest::keyClick(&viewer, Qt::Key_4, Qt::ControlModifier);
+    QCOMPARE(tabs->currentIndex(), 4);
     QTest::keyClick(&viewer, Qt::Key_1, Qt::ControlModifier);
     QCOMPARE(tabs->currentIndex(), 0);
 
@@ -3762,8 +3878,10 @@ void ViewerTest::uiUsesDefaultCursorNoCjkPresetAndGroupsTypography()
     // Text toolbar Reset restores preview parameters while keeping text and
     // preset, without changing toolbar height.
     auto *edit_box = text_tab->findChild<FontPreviewEdit *>();
-    auto *waterfall_area = text_tab->findChild<QScrollArea *>(
-        QStringLiteral("text_waterfall_scroll"));
+    auto *waterfall_tab = view.findChild<WaterfallTab *>();
+    QVERIFY(waterfall_tab != nullptr);
+    auto *waterfall_area = waterfall_tab->findChild<QScrollArea *>(
+        QStringLiteral("waterfall_scroll"));
     QVERIFY(edit_box != nullptr && waterfall_area != nullptr);
     QVERIFY(edit_box->verticalScrollBar()->property("is_readonly").toBool());
     QVERIFY(edit_box->horizontalScrollBar()->property("is_readonly").toBool());
@@ -3792,6 +3910,9 @@ void ViewerTest::uiUsesDefaultCursorNoCjkPresetAndGroupsTypography()
     view.setWaterfallEnabled(true);
     view.setLineHeight(2.0);
     view.setLetterSpacing(3.0);
+    if (auto *tabs = view.findChild<QTabWidget *>()) {
+        tabs->setCurrentWidget(text_tab);
+    }
     QApplication::processEvents();
     QVERIFY(reset_text_btn->isVisible());
     QCOMPARE(toolbar->height(), tb_h_before);
@@ -3803,13 +3924,12 @@ void ViewerTest::uiUsesDefaultCursorNoCjkPresetAndGroupsTypography()
         }
     }
     QVERIFY(height_slider != nullptr);
-    QVERIFY(!height_slider->isEnabled());
+    QVERIFY(height_slider->isEnabled());
 
     reset_text_btn->click();
     QApplication::processEvents();
     QVERIFY(!reset_text_btn->isVisible());
     QVERIFY(!view.isInvertPreview());
-    QVERIFY(!view.isWaterfallEnabled());
     QVERIFY(height_slider->isEnabled());
     QCOMPARE(view.getLineHeight(), 1.4);
     QCOMPARE(view.getLetterSpacing(), 0.0);
@@ -3946,14 +4066,13 @@ void ViewerTest::dprScalingUpdatesLayoutMetricsAndIcons()
     QCOMPARE(copy_btn->iconSize().width(), icon_1x * 2);
     QVERIFY(static_cast<QWidget *>(cw)->sizeHint().width() >= cw_w_1x);
 
-    // Waterfall disables Height slider & its value badge; badge must paint
-    // dimmed state rather than full-contrast active text.
+    // Waterfall is a separate tab now: switching to it leaves the Text tab's
+    // Height slider and badge untouched.
     const QImage badge_enabled = line_val->grab().toImage();
     view.setWaterfallEnabled(true);
     QApplication::processEvents();
-    QVERIFY(!line_val->isEnabled());
-    const QImage badge_disabled = line_val->grab().toImage();
-    QVERIFY(badge_disabled != badge_enabled);
+    QVERIFY(line_val->isEnabled());
+    QVERIFY(line_val->grab().toImage() == badge_enabled);
 }
 
 void ViewerTest::iniPresetsSeedLoadElideAndPreserveUserText()
@@ -4909,7 +5028,7 @@ void ViewerTest::openTypeDrawerSampleIsolationAndFlowSeparators()
     QApplication::processEvents();
     QCOMPARE(feat_btn->text(), QStringLiteral("Features · 1"));
 
-    tabs->setCurrentIndex(1);  // Sample tab
+    tabs->setCurrentWidget(view.findChild<SamplePreviewTab *>());  // Sample tab
     QApplication::processEvents();
     QVERIFY(sample_lbl->font().featureTags().isEmpty());
     QVERIFY(qFuzzyIsNull(sample_lbl->font().letterSpacing()));
@@ -5549,13 +5668,13 @@ void ViewerTest::charactersSelectionStripAndCellSizeIniPersistence()
         QCOMPARE(tabs->currentIndex(), 0);
         QCOMPARE(edit->toPlainText(), before_text + QStringLiteral("A"));
 
-        auto *gi_sa = qobject_cast<QScrollArea *>(tabs->widget(3));
+        auto *gi_sa = qobject_cast<QScrollArea *>(tabs->widget(4));
         QVERIFY(gi_sa != nullptr);
 
         tabs->setCurrentWidget(chars_tab);
         insp_btn->click();
         QApplication::processEvents();
-        QCOMPARE(tabs->currentIndex(), 3);
+        QCOMPARE(tabs->currentIndex(), 4);
         QCOMPARE(gi->currentCodePoint(), quint32('A'));
         QCOMPARE(gi_sa->verticalScrollBar()->value(), 0);
 
@@ -5565,7 +5684,7 @@ void ViewerTest::charactersSelectionStripAndCellSizeIniPersistence()
                         Qt::NoModifier);
         QApplication::sendEvent(cw, &dbl);
         QApplication::processEvents();
-        QCOMPARE(tabs->currentIndex(), 3);
+        QCOMPARE(tabs->currentIndex(), 4);
         QCOMPARE(gi->currentCodePoint(), quint32('A'));
         QVERIFY(gi_sa->verticalScrollBar()->maximum() > 0);
         QCOMPARE(gi_sa->verticalScrollBar()->value(),
@@ -5960,13 +6079,13 @@ void ViewerTest::charactersGlyphNameLookupAndKeyboardNavigation()
     // Pressing Return on Characters navigates to Glyph Inspector.
     QTest::keyClick(chars_tab, Qt::Key_Return);
     QApplication::processEvents();
-    QCOMPARE(tabs->currentIndex(), 3);
+    QCOMPARE(tabs->currentIndex(), 4);
     auto *gi = view.findChild<GlyphInspectorWidget *>();
     QVERIFY(gi != nullptr);
     QCOMPARE(gi->currentCodePoint(), quint32(0x0041u));
 }
 
-void ViewerTest::sampleTabScriptSectionsCopyAndIsolation()
+void ViewerTest::sampleTabScriptSectionsAndIsolation()
 {
     const QString noto_vf = fixturePath("NotoSans-VariableFont_wdth,wght.ttf");
     if (noto_vf.isEmpty()) {
@@ -5989,25 +6108,17 @@ void ViewerTest::sampleTabScriptSectionsCopyAndIsolation()
     auto *sample_lbl = view.findChild<QLabel *>(QStringLiteral("label_sample"));
     auto *summary    = view.findChild<QLabel *>(
         QStringLiteral("sample_summary_label"));
-    auto *copy_btn
-        = view.findChild<QPushButton *>(QStringLiteral("sample_copy_btn"));
-    auto *copy_all = view.findChild<QPushButton *>(
-        QStringLiteral("sample_copy_all_btn"));
-    QVERIFY(sample_lbl && summary && copy_btn && copy_all);
+    QVERIFY(sample_lbl && summary);
     QCOMPARE(view.findChild<QPushButton *>(
                  QStringLiteral("sample_follow_ot_btn")),
              nullptr);
+    QCOMPARE(view.findChild<QPushButton *>(
+                 QStringLiteral("sample_copy_btn")),
+             nullptr);
+    QCOMPARE(view.findChild<QPushButton *>(
+                 QStringLiteral("sample_copy_all_btn")),
+             nullptr);
     QVERIFY(summary->text().contains(QStringLiteral("Writing System")));
-
-    QSignalSpy toast_spy(&view, &FontWidget::sigToast);
-    copy_btn->click();
-    QCOMPARE(QApplication::clipboard()->text(), sample_lbl->text());
-    QVERIFY(toast_spy.count() >= 1);
-
-    toast_spy.clear();
-    copy_all->click();
-    QVERIFY(!QApplication::clipboard()->text().isEmpty());
-    QVERIFY(toast_spy.count() >= 1);
 
     // Text tab OpenType and letter-spacing overrides remain isolated from Sample.
     view.setFeatureEnabled(QByteArrayLiteral("smcp"), true);
@@ -6388,8 +6499,8 @@ void ViewerTest::reviewFixesSampleOffTabPuaAndHiDpiScaling()
     QVERIFY(sample_lbl != nullptr);
     QCOMPARE(sample_lbl->text(), pua_probe);
 
-    // 2) Off-tab renderPixmap & prepareSvgExport must not permanently hide
-    // per-script Copy buttons, and draw_out safely no-ops after tab delete.
+    // 2) Off-tab renderPixmap & prepareSvgExport must render cleanly, and
+    // draw_out safely no-ops after tab delete.
     QVERIFY(tabs->currentWidget() != sample_tab);
     sample_tab->updateSample(QStringLiteral("OffTabFamily"), fw.font(),
                              QStringLiteral("Sample"));
@@ -6406,13 +6517,6 @@ void ViewerTest::reviewFixesSampleOffTabPuaAndHiDpiScaling()
 
     tabs->setCurrentWidget(sample_tab);
     QApplication::processEvents();
-    const auto copy_btns
-        = sample_tab->findChildren<QPushButton *>(QStringLiteral("sample_copy_btn"));
-    QVERIFY(!copy_btns.isEmpty());
-    for (QPushButton *b : copy_btns) {
-        QVERIFY(!b->isHidden());
-        QVERIFY(b->isVisible());
-    }
 
     auto *ephemeral_sample = new SamplePreviewTab();
     ephemeral_sample->resize(400, 300);
@@ -6801,8 +6905,8 @@ void ViewerTest::reviewFixesHostPixelFontsNarrowBoundsAndSvgExportLifetime()
     }
 
     // 3) SamplePreviewTab style key change triggers rebuild rather than stale
-    // family-only cache, and TextPreviewTab::prepareSvgExport draw_out safely
-    // no-ops if TextPreviewTab is destroyed before invocation.
+    // family-only cache, and WaterfallTab::prepareSvgExport draw_out safely
+    // no-ops if WaterfallTab is destroyed before invocation.
     SamplePreviewTab sample_tab;
     sample_tab.resize(400, 300);
     QFont f_reg(QStringLiteral("NonExistentCacheProbeFamily"));
@@ -6819,17 +6923,16 @@ void ViewerTest::reviewFixesHostPixelFontsNarrowBoundsAndSvgExportLifetime()
                             QStringLiteral("AAA"));
     QVERIFY(first_guard.isNull());
 
-    for (bool waterfall : {false, true}) {
-        auto *ephemeral_text = new TextPreviewTab();
-        ephemeral_text->setWaterfallEnabled(waterfall);
-        ephemeral_text->resize(480, 320);
-        ephemeral_text->show();
+    {
+        auto *ephemeral = new WaterfallTab();
+        ephemeral->resize(480, 320);
+        ephemeral->show();
         QApplication::processEvents();
         QSize svg_sz;
         QColor svg_bg;
         std::function<void(QPainter &)> svg_draw;
-        QVERIFY(ephemeral_text->prepareSvgExport(svg_sz, svg_bg, svg_draw));
-        delete ephemeral_text;
+        QVERIFY(ephemeral->prepareSvgExport(svg_sz, svg_bg, svg_draw));
+        delete ephemeral;
         QImage out_img(qMax(1, svg_sz.width()), qMax(1, svg_sz.height()),
                        QImage::Format_ARGB32_Premultiplied);
         QPainter p(&out_img);
@@ -7036,7 +7139,8 @@ void ViewerTest::tabHeightForWidthDoesNotInflateMinimumHeight()
     auto *text_tab = fw->findChild<TextPreviewTab *>();
     auto *char_tab = fw->findChild<CharactersTab *>();
     QVERIFY(tabs && text_tab && char_tab);
-    QCOMPARE(tabs->count(), 4);
+    QCOMPARE(tabs->count(), 5);
+    QCOMPARE(tabs->tabText(1), QStringLiteral("Waterfall"));
 
     for (int i = 0; i < tabs->count(); ++i) {
         tabs->setCurrentIndex(i);
@@ -7049,8 +7153,9 @@ void ViewerTest::tabHeightForWidthDoesNotInflateMinimumHeight()
     QVERIFY(char_tab->heightForWidth(340) > char_tab->heightForWidth(1024));
     QVERIFY(fw->layout()->minimumHeightForWidth(340) <= 346);
 
-    text_tab->setWaterfallEnabled(true);
-    tabs->setCurrentWidget(text_tab);
+    auto *waterfall_tab = fw->findChild<WaterfallTab *>();
+    QVERIFY(waterfall_tab != nullptr);
+    tabs->setCurrentWidget(waterfall_tab);
     frame.resize(340, 430);
     QApplication::processEvents();
     QVERIFY(fw->layout()->minimumHeightForWidth(340) <= 346);
@@ -7084,7 +7189,15 @@ void ViewerTest::tabHeightForWidthDoesNotInflateMinimumHeight()
         }
         else {
             auto *tt = new TextPreviewTab(d_container);
-            tt->setWaterfallEnabled(true);
+            // A populated Features bar shows the Features pill, matching the
+            // toolbar width the tab has inside FontWidget.
+            QVector<FontFeatureInfo> feats;
+            FontFeatureInfo info;
+            info.tag           = QByteArrayLiteral("liga");
+            info.friendly_name = QStringLiteral("Standard Ligatures");
+            info.default_on    = true;
+            feats.append(info);
+            tt->setOpenTypeFeatures(feats);
             tab = tt;
         }
         auto *d_btm = new QWidget(d_container);

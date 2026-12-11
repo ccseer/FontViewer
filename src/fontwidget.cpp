@@ -36,6 +36,7 @@
 #include "tabs/glyphinspectorwidget.h"
 #include "tabs/samplepreviewtab.h"
 #include "tabs/textpreviewtab.h"
+#include "tabs/waterfalltab.h"
 #include "ui_fontwidget.h"
 
 #define qprintt qDebug() << "[FontViewer]"
@@ -179,6 +180,7 @@ void FontWidget::initUI(const QStringList &names_raw)
     updateLayoutMetrics();
 
     initTextTab();
+    initWaterfallTab();
     initSampleTab();
     initCharTab();
     initGlyphTab();
@@ -203,14 +205,15 @@ void FontWidget::initUI(const QStringList &names_raw)
 void FontWidget::initTextTab()
 {
     m_tab_text = new TextPreviewTab(this);
-    m_tab_text->setFontProvider([this](int pt) {
-        return buildPreviewFont(pt, PreviewFontRole::Text);
-    });
     ui->tabWidget->addTab(m_tab_text, tr("Text"));
 
     connect(m_tab_text, &TextPreviewTab::sigToast, this, &FontWidget::sigToast);
-    connect(m_tab_text, &TextPreviewTab::sigSizeClicked, this,
-            &FontWidget::setCurrentFontSize);
+    connect(m_tab_text, &TextPreviewTab::sigPreviewTextChanged, this,
+            [this](const QString &text) {
+                if (m_tab_waterfall) {
+                    m_tab_waterfall->setPreviewText(text);
+                }
+            });
     connect(m_tab_text, &TextPreviewTab::sigZoomRequested, this,
             &FontWidget::zoomSize);
     connect(m_tab_text, &TextPreviewTab::sigLetterSpacingChanged, this,
@@ -220,6 +223,32 @@ void FontWidget::initTextTab()
         refreshActiveTabFromFeatures();
     });
     connect(m_tab_text, &TextPreviewTab::sigInteractionClearFocus, this,
+            &FontWidget::clearViewerFocus);
+    connect(m_tab_text, &TextPreviewTab::sigInvertPreviewChanged, this,
+            [this](bool on) {
+                if (m_tab_waterfall) {
+                    m_tab_waterfall->setInverted(on);
+                }
+            });
+}
+
+void FontWidget::initWaterfallTab()
+{
+    m_tab_waterfall = new WaterfallTab(this);
+    m_tab_waterfall->setFontProvider([this](int pt) {
+        return buildPreviewFont(pt, PreviewFontRole::Waterfall);
+    });
+    m_tab_waterfall->setDpr(m_dpr);
+    m_tab_waterfall->setCurrentSize(getCurrentFontSize());
+    m_tab_waterfall->setPreviewText(m_tab_text ? m_tab_text->currentText()
+                                               : QString());
+    ui->tabWidget->insertTab(1, m_tab_waterfall, tr("Waterfall"));
+
+    connect(m_tab_waterfall, &WaterfallTab::sigSizeClicked, this,
+            &FontWidget::setCurrentFontSize);
+    connect(m_tab_waterfall, &WaterfallTab::sigZoomRequested, this,
+            &FontWidget::zoomSize);
+    connect(m_tab_waterfall, &WaterfallTab::sigInteractionClearFocus, this,
             &FontWidget::clearViewerFocus);
 }
 
@@ -233,8 +262,6 @@ void FontWidget::initSampleTab()
             &FontWidget::zoomSize);
     connect(m_tab_sample, &SamplePreviewTab::sigInteractionClearFocus, this,
             &FontWidget::clearViewerFocus);
-    connect(m_tab_sample, &SamplePreviewTab::sigCopyToastRequested, this,
-            &FontWidget::sigToast);
 }
 
 void FontWidget::initCharTab()
@@ -369,6 +396,9 @@ void FontWidget::updateLayoutMetrics()
     }
     if (m_tab_text) {
         m_tab_text->setDpr(m_dpr);
+    }
+    if (m_tab_waterfall) {
+        m_tab_waterfall->setDpr(m_dpr);
     }
     if (m_tab_sample) {
         m_tab_sample->setDpr(m_dpr);
@@ -577,20 +607,25 @@ qreal FontWidget::getLetterSpacing() const
 
 void FontWidget::setWaterfallEnabled(bool on)
 {
-    if (m_tab_text) {
-        m_tab_text->setWaterfallEnabled(on);
+    if (!m_tab_waterfall || !m_tab_text) {
+        return;
     }
+    ui->tabWidget->setCurrentWidget(on ? static_cast<QWidget *>(m_tab_waterfall)
+                                       : static_cast<QWidget *>(m_tab_text));
 }
 
 bool FontWidget::isWaterfallEnabled() const
 {
-    return m_tab_text ? m_tab_text->isWaterfallEnabled() : false;
+    return m_tab_waterfall && ui->tabWidget->currentWidget() == m_tab_waterfall;
 }
 
 void FontWidget::setInvertPreview(bool on)
 {
     if (m_tab_text) {
         m_tab_text->setInvertPreview(on);
+    }
+    if (m_tab_waterfall) {
+        m_tab_waterfall->setInverted(on);
     }
 }
 
@@ -711,6 +746,7 @@ void FontWidget::onStyleChanged()
             }
         }
     }
+    refreshWaterfallTab();
     updateTabTextPreview();
     updateSamplePreview();
     updateInfo();
@@ -837,9 +873,9 @@ void FontWidget::onTabChanged()
         else {
             updateTabTextPreview();
         }
-        if (m_tab_text) {
-            m_tab_text->syncStackIndex();
-        }
+    }
+    else if (cur_wnd == m_tab_waterfall && m_tab_waterfall) {
+        refreshWaterfallTab();
     }
     else if (cur_wnd == m_tab_sample) {
         if (m_sample_dirty && m_tab_sample) {
@@ -870,7 +906,7 @@ void FontWidget::refreshTextWidgetsFromFont()
         return;
     }
     const int pt = getCurrentFontSize();
-    m_tab_text->applyFont(buildPreviewFont(pt, PreviewFontRole::Text), pt);
+    m_tab_text->applyFont(buildPreviewFont(pt, PreviewFontRole::Text));
 }
 
 FontWidget::GlyphInspectData FontWidget::inspectGlyphData(quint32 cp)
@@ -981,6 +1017,15 @@ QHash<QByteArray, bool> FontWidget::featureOverrides() const
     return m_tab_text ? m_tab_text->openTypeOverrides() : kEmpty;
 }
 
+void FontWidget::refreshWaterfallTab()
+{
+    if (!m_tab_waterfall) {
+        return;
+    }
+    m_tab_waterfall->refreshFont();
+    m_tab_waterfall->setCurrentSize(getCurrentFontSize());
+}
+
 void FontWidget::refreshActiveTabFromAxes()
 {
     m_text_dirty   = true;
@@ -992,6 +1037,9 @@ void FontWidget::refreshActiveTabFromAxes()
     if (cur_wnd == m_tab_text) {
         refreshTextWidgetsFromFont();
         m_text_dirty = false;
+    }
+    else if (cur_wnd == m_tab_waterfall && m_tab_waterfall) {
+        refreshWaterfallTab();
     }
     else if (cur_wnd == m_tab_sample) {
         if (m_tab_sample) {
@@ -1016,6 +1064,9 @@ void FontWidget::refreshActiveTabFromAxes()
 
 void FontWidget::updateTabTextPreview()
 {
+    if (m_tab_waterfall) {
+        m_tab_waterfall->setCurrentSize(getCurrentFontSize());
+    }
     if (!m_tab_text || !m_wnd_char) {
         return;
     }
@@ -1024,7 +1075,7 @@ void FontWidget::updateTabTextPreview()
     const QFont sample_font = buildPreviewFont(pt, PreviewFontRole::Sample);
     const QFont glyph_font  = buildPreviewFont(pt, PreviewFontRole::Glyph);
 
-    m_tab_text->applyFont(text_font, pt);
+    m_tab_text->applyFont(text_font);
     m_text_dirty = false;
 
     if (ui->tabWidget->currentWidget() == m_tab_char) {
@@ -1071,6 +1122,9 @@ void FontWidget::copy()
 
     if (cur_tab == m_tab_text && m_tab_text) {
         pix = m_tab_text->renderPixmap(dpr);
+    }
+    else if (cur_tab == m_tab_waterfall && m_tab_waterfall) {
+        pix = m_tab_waterfall->renderPixmap(dpr);
     }
     else if (cur_tab == m_tab_sample && m_tab_sample) {
         pix = m_tab_sample->renderPixmap(dpr);
@@ -1278,10 +1332,12 @@ void FontWidget::updateTheme(int theme)
     }
     if (m_tab_text) {
         m_tab_text->applyInvertPreview();
-        m_tab_text->updateWaterfall();
         if (auto *fb = m_tab_text->featuresBar()) {
             fb->applyPalette();
         }
+    }
+    if (m_tab_waterfall) {
+        m_tab_waterfall->refreshTheme();
     }
 }
 
@@ -1294,10 +1350,11 @@ bool FontWidget::saveAsSvgTo(const QString &path, QString *error_out)
         return false;
     };
 
-    auto cur_tab         = ui->tabWidget->currentWidget();
-    const bool is_text   = (cur_tab == m_tab_text);
-    const bool is_sample = (cur_tab == m_tab_sample);
-    const bool is_gi     = (cur_tab == m_tab_gi);
+    auto cur_tab          = ui->tabWidget->currentWidget();
+    const bool is_text    = (cur_tab == m_tab_text);
+    const bool is_waterfall = (cur_tab == m_tab_waterfall);
+    const bool is_sample  = (cur_tab == m_tab_sample);
+    const bool is_gi      = (cur_tab == m_tab_gi);
 
     QSize sz;
     std::function<void(QPainter &)> draw_fn;
@@ -1305,6 +1362,9 @@ bool FontWidget::saveAsSvgTo(const QString &path, QString *error_out)
 
     if (is_text && m_tab_text) {
         m_tab_text->prepareSvgExport(sz, background, draw_fn);
+    }
+    else if (is_waterfall && m_tab_waterfall) {
+        m_tab_waterfall->prepareSvgExport(sz, background, draw_fn);
     }
     else if (is_sample && m_tab_sample) {
         m_tab_sample->prepareSvgExport(sz, background, draw_fn);
@@ -1368,7 +1428,8 @@ void FontWidget::saveAsSvg()
     auto cur_tab     = ui->tabWidget->currentWidget();
     const bool is_gi = (cur_tab == m_tab_gi);
     const bool is_char
-        = (cur_tab != m_tab_text && cur_tab != m_tab_sample && !is_gi);
+        = (cur_tab != m_tab_text && cur_tab != m_tab_waterfall
+           && cur_tab != m_tab_sample && !is_gi);
 
     quint32 selected_cp = 0;
     if ((is_gi || is_char) && m_wnd_char) {
@@ -1519,7 +1580,6 @@ void FontWidget::applyShortcuts()
     if (m_tab_text) {
         m_tab_text->updateShortcutTooltips(
             m_shortcuts.text(FontShortcutAction::ToggleInvert),
-            m_shortcuts.text(FontShortcutAction::ToggleWaterfall),
             m_shortcuts.text(FontShortcutAction::ResetOpenType));
     }
     if (m_wnd_gi) {
