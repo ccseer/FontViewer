@@ -24,7 +24,7 @@ extern const char kSvgChevronUp[];
 extern const char kSvgChevronDown[];
 
 QIcon svgIcon(const char *svg_data, const QColor &color, int icon_sz, qreal dpr);
-QPushButton *makeIconButton(const char *tooltip, QWidget *parent);
+QPushButton *makeIconButton(const QString &tooltip, QWidget *parent);
 void configureComboBox(QComboBox *cb);
 void fitComboBoxToContents(QComboBox *cb, qreal dpr);
 

@@ -114,7 +114,7 @@ void FontWidget::initUI(const QStringList &names_raw)
     font_bold.setBold(true);
     m_label_name_collapsed->setFont(font_bold);
 
-    m_btn_toggle = fontui::makeIconButton("Collapse", this);
+    m_btn_toggle = fontui::makeIconButton(tr("Collapse"), this);
     connect(m_btn_toggle, &QPushButton::clicked, this, [this]() {
         setCollapsed(!isCollapsed());
         clearViewerFocus();
@@ -142,8 +142,8 @@ void FontWidget::initUI(const QStringList &names_raw)
     m_corner_layout->setContentsMargins(0, 0, fontui::dp(4, m_dpr), 0);
     m_corner_layout->setSpacing(fontui::dp(2, m_dpr));
 
-    m_btn_copy = fontui::makeIconButton("Copy as Image", this);
-    m_btn_svg  = fontui::makeIconButton("Save as SVG", this);
+    m_btn_copy = fontui::makeIconButton(tr("Copy as Image"), this);
+    m_btn_svg  = fontui::makeIconButton(tr("Save as SVG"), this);
     connect(m_btn_copy, &QPushButton::clicked, this, [this]() {
         copy();
         clearViewerFocus();
@@ -269,7 +269,7 @@ void FontWidget::initCharTab()
     m_chars_tab = new CharactersTab(this);
     m_chars_tab->setDpr(m_dpr);
     m_wnd_char = m_chars_tab->characterWidget();
-    ui->tabWidget->addTab(m_chars_tab, "Characters");
+    ui->tabWidget->addTab(m_chars_tab, tr("Characters"));
     m_tab_char = m_chars_tab;
     if (m_wnd_char) {
         m_wnd_char->installEventFilter(this);
@@ -299,7 +299,7 @@ void FontWidget::initGlyphTab()
     wnd_glyph_sa->setFocusPolicy(Qt::NoFocus);
     wnd_glyph_sa->setWidgetResizable(true);
     wnd_glyph_sa->setWidget(m_wnd_gi);
-    ui->tabWidget->addTab(wnd_glyph_sa, "Glyph Inspector");
+    ui->tabWidget->addTab(wnd_glyph_sa, tr("Glyph Inspector"));
     m_tab_gi = wnd_glyph_sa;
 
     if (m_chars_tab) {
@@ -316,12 +316,12 @@ void FontWidget::initGlyphTab()
                     if (tab_index != -1) {
                         if (cp == 0) {
                             ui->tabWidget->setTabText(tab_index,
-                                                      "Glyph Inspector");
+                                                      tr("Glyph Inspector"));
                         }
                         else {
                             ui->tabWidget->setTabText(
                                 tab_index,
-                                QStringLiteral("Glyph Inspector - %1")
+                                tr("Glyph Inspector - %1")
                                     .arg(unicode_blocks::formatCodePoint(cp)));
                         }
                     }

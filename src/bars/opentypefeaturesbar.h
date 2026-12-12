@@ -66,11 +66,13 @@ private:
         QByteArray tag;
         bool default_on  = false;
         bool is_ligature = false;
+        QString friendly_name;
         QString tooltip;
         QPushButton *button = nullptr;
     };
 
     void applyToggleWithMutex(const QByteArray &tag, bool enabled);
+    QString basePillTooltip(const FeaturePillControl &ctrl) const;
     void updatePillsState();
     void updateLayoutMetrics();
     void updateScrollAreaHeight();

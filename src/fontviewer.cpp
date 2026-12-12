@@ -9,6 +9,7 @@
 #include <QtMath>
 
 #include "engine/fontinspectorengine.h"
+#include "fonti18n.h"
 #include "fontwidget.h"
 #include "gitversion.h"
 #include "seer/viewerhelper.h"
@@ -127,6 +128,8 @@ void FontViewer::loadImpl(QBoxLayout *layout_content,
     if (layout_control_bar) {
         layout_control_bar->addStretch();
     }
+    // Must run before FontWidget builds its tr()'d UI.
+    fonti18n::installTranslator(this);
     m_view = new FontWidget(this);
     layout_content->addWidget(m_view);
     connect(m_view, &FontWidget::sigToast, this, [this](const QString &msg) {

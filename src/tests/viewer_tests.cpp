@@ -35,11 +35,13 @@
 #include <QScrollBar>
 #include <QSettings>
 #include <QSignalSpy>
+#include <QScopeGuard>
 #include <QSlider>
 #include <QSvgRenderer>
 #include <QTabBar>
 #include <QTabWidget>
 #include <QTemporaryDir>
+#include <QTranslator>
 #include <QTextBlock>
 #include <QTextBlockFormat>
 #include <QTextDocument>
@@ -57,6 +59,7 @@
 #include "bars/variableaxesbar.h"
 #include "engine/fontinspectorengine.h"
 #include "engine/unicodeblocks.h"
+#include "fonti18n.h"
 #include "fontshortcuts.h"
 #include "fontui.h"
 #include "fontviewer.h"
@@ -297,6 +300,7 @@ private slots:
     void reviewFixesHostPixelFontsNarrowBoundsAndSvgExportLifetime();
     void p1OffTabClearSelectionStripAndP2GlyphIdReset();
     void tabHeightForWidthDoesNotInflateMinimumHeight();
+    void i18nLoadsAtInitialization();
 };
 
 void ViewerTest::escReleaseRunsAfterTheEventLoop()
@@ -7228,6 +7232,66 @@ void ViewerTest::tabHeightForWidthDoesNotInflateMinimumHeight()
         QVERIFY(tab->heightForWidth(600) >= base_hfw + 14);
     }
 }
+
+void ViewerTest::i18nLoadsAtInitialization()
+{
+    const QString font_path = fixtureFont();
+    if (font_path.isEmpty()) {
+        QSKIP("set FONTVIEWER_TEST_FONT to a font file to run viewer tests");
+    }
+
+    // No host translator installed: the plugin stays untranslated.
+    QVERIFY(fonti18n::hostLanguage().isEmpty());
+
+    // Simulate the host: translator installed as a direct child of qApp with
+    // "<lang>.qm" as file name, the way SeerApp stages bin/i18n.
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString host_qm = dir.filePath(QStringLiteral("zh_CN.qm"));
+    QVERIFY(QFile::copy(QStringLiteral(":/i18n/zh_CN.qm"), host_qm));
+    QTranslator *host = new QTranslator(qApp);
+    // A failed QVERIFY returns early; remove the host translator either way so
+    // it cannot leak into later tests.
+    auto host_cleanup = qScopeGuard([&host]() {
+        if (host) {
+            QCoreApplication::removeTranslator(host);
+            delete host;
+        }
+    });
+    QVERIFY(host->load(host_qm));
+    QVERIFY(QCoreApplication::installTranslator(host));
+    QCOMPARE(fonti18n::hostLanguage(), QStringLiteral("zh_CN"));
+    QCOMPARE(QCoreApplication::translate("FontWidget", "Typography"),
+             QString::fromUtf8("字体排印"));
+
+    // The viewer resolves the host language once, before building its UI.
+    QTemporaryDir ini_dir;
+    QVERIFY(ini_dir.isValid());
+    ViewOptionsPrivate d;
+    d.dpr         = 1;
+    d.theme       = 0;
+    d.path        = font_path;
+    d.viewer_type = "fontviewer";
+    ViewOptions opts;
+    opts.d_ptr = &d;
+    TestFontViewer viewer(ini_dir.filePath(QStringLiteral("fontviewer.ini")));
+    viewer.load(nullptr, &opts);
+    QApplication::processEvents();
+
+    auto *tabs = viewer.findChild<QTabWidget *>();
+    QVERIFY(tabs != nullptr);
+    QCOMPARE(tabs->tabText(0), QString::fromUtf8("文本"));
+    QCOMPARE(tabs->tabText(3), QString::fromUtf8("字符"));
+    QCOMPARE(viewer.findChildren<QTranslator *>().size(), 1);
+
+    // No dynamic switching: a later host change does not alter this viewer.
+    QVERIFY(QCoreApplication::removeTranslator(host));
+    delete host;
+    host = nullptr;
+    QApplication::processEvents();
+    QCOMPARE(tabs->tabText(0), QString::fromUtf8("文本"));
+}
+
 
 QTEST_MAIN(ViewerTest)
 #include "viewer_tests.moc"

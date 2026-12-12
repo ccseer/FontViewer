@@ -527,15 +527,15 @@ void OpenTypeFeaturesBar::rebuild(const QVector<FontFeatureInfo> &features)
         }
         prev_group = group;
 
-        auto *btn             = new FeaturePillButton(info, m_dpr, m_pills_host);
-        const QString tag_str = QString::fromLatin1(info.tag);
-        const QString tip
-            = QStringLiteral("%1 — %2 (%3)")
-                  .arg(tag_str,
-                       info.friendly_name.isEmpty() ? tag_str
-                                                    : info.friendly_name,
-                       info.default_on ? tr("default on") : tr("default off"));
-        btn->setToolTip(tip);
+        auto *btn = new FeaturePillButton(info, m_dpr, m_pills_host);
+        FeaturePillControl ctrl;
+        ctrl.tag           = info.tag;
+        ctrl.default_on    = info.default_on;
+        ctrl.is_ligature   = isLigatureFeatureTag(info.tag);
+        ctrl.friendly_name = info.friendly_name;
+        ctrl.button        = btn;
+        ctrl.tooltip       = basePillTooltip(ctrl);
+        btn->setToolTip(ctrl.tooltip);
 
         const QByteArray tag = info.tag;
         const bool def_on    = info.default_on;
@@ -545,8 +545,7 @@ void OpenTypeFeaturesBar::rebuild(const QVector<FontFeatureInfo> &features)
         });
 
         flow->addWidget(btn);
-        m_controls.append(
-            {tag, def_on, isLigatureFeatureTag(tag), tip, btn});
+        m_controls.append(ctrl);
     }
 
     updatePillsState();
@@ -671,6 +670,16 @@ QVector<QPushButton *> OpenTypeFeaturesBar::pillButtons() const
         }
     }
     return result;
+}
+
+QString OpenTypeFeaturesBar::basePillTooltip(
+    const FeaturePillControl &ctrl) const
+{
+    const QString tag_str = QString::fromLatin1(ctrl.tag);
+    return QStringLiteral("%1 — %2 (%3)")
+        .arg(tag_str,
+             ctrl.friendly_name.isEmpty() ? tag_str : ctrl.friendly_name,
+             ctrl.default_on ? tr("default on") : tr("default off"));
 }
 
 void OpenTypeFeaturesBar::updatePillsState()

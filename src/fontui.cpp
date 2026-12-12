@@ -66,7 +66,7 @@ QIcon svgIcon(const char *svg_data, const QColor &color, int icon_sz, qreal dpr)
     return QIcon(pix);
 }
 
-QPushButton *makeIconButton(const char *tooltip, QWidget *parent)
+QPushButton *makeIconButton(const QString &tooltip, QWidget *parent)
 {
     auto *btn = new QPushButton(parent);
     btn->setFlat(true);

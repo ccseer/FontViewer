@@ -48,7 +48,7 @@ if(MSVC)
     )
 endif()
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Svg Test)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Svg Test LinguistTools)
 
 enable_testing()
 
@@ -83,6 +83,8 @@ set(FONTVIEWER_SOURCES
     engine/fontinspectorengine.h
     engine/unicodeblocks.cpp
     engine/unicodeblocks.h
+    fonti18n.cpp
+    fonti18n.h
     fontshortcuts.cpp
     fontshortcuts.h
     fontui.cpp
@@ -133,6 +135,51 @@ target_compile_definitions(fontviewer_core PRIVATE
     COMPANY_NAME="1218.io"
     PRODUCT_NAME="Seer"
 )
+
+# i18n: .ts live in the repo; compiled .qm are embedded into the plugin as
+# Qt resources (":/i18n/") so the shipped package stays a single DLL.
+file(GLOB FONTVIEWER_TS_FILES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/../translation/*.ts"
+)
+list(SORT FONTVIEWER_TS_FILES)
+set(FONTVIEWER_QM_FILES)
+foreach(TS_FILE IN LISTS FONTVIEWER_TS_FILES)
+    get_filename_component(FILENAMESHORT "${TS_FILE}" NAME_WE)
+    set(QM_FILE "${CMAKE_CURRENT_BINARY_DIR}/i18n/${FILENAMESHORT}.qm")
+    add_custom_command(
+        OUTPUT "${QM_FILE}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory
+            "${CMAKE_CURRENT_BINARY_DIR}/i18n"
+        COMMAND Qt6::lrelease "${TS_FILE}" -qm "${QM_FILE}"
+        DEPENDS "${TS_FILE}"
+        VERBATIM
+    )
+    list(APPEND FONTVIEWER_QM_FILES "${QM_FILE}")
+endforeach()
+add_custom_target(fontviewer_qm DEPENDS ${FONTVIEWER_QM_FILES})
+
+set(FONTVIEWER_I18N_QRC "${CMAKE_CURRENT_BINARY_DIR}/fontviewer_i18n.qrc")
+set(FONTVIEWER_I18N_RCC "${CMAKE_CURRENT_BINARY_DIR}/qrc_fontviewer_i18n.cpp")
+set(FONTVIEWER_I18N_QRC_BODY
+    "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<RCC>\n  <qresource prefix=\"/i18n\">\n"
+)
+foreach(QM_FILE IN LISTS FONTVIEWER_QM_FILES)
+    get_filename_component(QM_NAME "${QM_FILE}" NAME)
+    string(APPEND FONTVIEWER_I18N_QRC_BODY
+        "    <file alias=\"${QM_NAME}\">i18n/${QM_NAME}</file>\n")
+endforeach()
+string(APPEND FONTVIEWER_I18N_QRC_BODY "  </qresource>\n</RCC>\n")
+file(WRITE "${FONTVIEWER_I18N_QRC}" "${FONTVIEWER_I18N_QRC_BODY}")
+
+add_custom_command(
+    OUTPUT "${FONTVIEWER_I18N_RCC}"
+    COMMAND Qt6::rcc --name fontviewer_i18n "${FONTVIEWER_I18N_QRC}"
+        -o "${FONTVIEWER_I18N_RCC}"
+    DEPENDS "${FONTVIEWER_I18N_QRC}" ${FONTVIEWER_QM_FILES}
+    VERBATIM
+)
+target_sources(fontviewer_core PRIVATE "${FONTVIEWER_I18N_RCC}")
+add_dependencies(fontviewer_core fontviewer_qm)
 
 add_library(fontviewer SHARED $<TARGET_OBJECTS:fontviewer_core> ${FONTVIEWER_RC_SOURCES})
 add_dependencies(fontviewer fontviewer_git_version)

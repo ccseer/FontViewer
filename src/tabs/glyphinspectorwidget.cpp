@@ -40,37 +40,70 @@ struct GlyphGuideSpec {
 };
 
 constexpr std::array<GlyphGuideSpec, 11> kGuideSpecs = {{
-    {GlyphGuideId::Baseline, "baseline", "Baseline",
-     "Baseline (y = 0) — Horizontal reference line glyphs sit on",
+    {GlyphGuideId::Baseline, "baseline",
+     QT_TRANSLATE_NOOP("GlyphInspectorWidget", "Baseline"),
+     QT_TRANSLATE_NOOP("GlyphInspectorWidget",
+                       "Baseline (y = 0) — Horizontal reference line glyphs "
+                       "sit on"),
      Qt::DashLine, false},
-    {GlyphGuideId::Ascent, "ascent", "Ascent",
-     "Ascent — Maximum height above baseline for font glyphs", Qt::DotLine,
-     false},
-    {GlyphGuideId::Descent, "descent", "Descent",
-     "Descent — Maximum depth below baseline for descenders", Qt::DotLine,
-     false},
-    {GlyphGuideId::CapHeight, "cap_height", "Cap",
-     "Cap Height — Height of flat uppercase letters above baseline",
+    {GlyphGuideId::Ascent, "ascent",
+     QT_TRANSLATE_NOOP("GlyphInspectorWidget", "Ascent"),
+     QT_TRANSLATE_NOOP("GlyphInspectorWidget",
+                       "Ascent — Maximum height above baseline for font "
+                       "glyphs"),
      Qt::DotLine, false},
-    {GlyphGuideId::XHeight, "x_height", "x-Height",
-     "x-Height — Height of lowercase letters (such as 'x')", Qt::DotLine,
-     false},
-    {GlyphGuideId::Underline, "underline", "Underline",
-     "Underline — Text underline position and thickness", Qt::DashLine, true},
-    {GlyphGuideId::Strikeout, "strikeout", "Strike",
-     "Strikeout — Strikethrough position and thickness", Qt::DashLine, true},
-    {GlyphGuideId::Advance, "advance", "Advance",
-     "Advance Width — Origin and horizontal advance to the next glyph",
+    {GlyphGuideId::Descent, "descent",
+     QT_TRANSLATE_NOOP("GlyphInspectorWidget", "Descent"),
+     QT_TRANSLATE_NOOP("GlyphInspectorWidget",
+                       "Descent — Maximum depth below baseline for "
+                       "descenders"),
+     Qt::DotLine, false},
+    {GlyphGuideId::CapHeight, "cap_height",
+     QT_TRANSLATE_NOOP("GlyphInspectorWidget", "Cap"),
+     QT_TRANSLATE_NOOP("GlyphInspectorWidget",
+                       "Cap Height — Height of flat uppercase letters above "
+                       "baseline"),
+     Qt::DotLine, false},
+    {GlyphGuideId::XHeight, "x_height",
+     QT_TRANSLATE_NOOP("GlyphInspectorWidget", "x-Height"),
+     QT_TRANSLATE_NOOP("GlyphInspectorWidget",
+                       "x-Height — Height of lowercase letters (such as "
+                       "'x')"),
+     Qt::DotLine, false},
+    {GlyphGuideId::Underline, "underline",
+     QT_TRANSLATE_NOOP("GlyphInspectorWidget", "Underline"),
+     QT_TRANSLATE_NOOP("GlyphInspectorWidget",
+                       "Underline — Text underline position and thickness"),
      Qt::DashLine, true},
-    {GlyphGuideId::Bearings, "bearings", "Bearings",
-     "Side Bearings (LSB / RSB) — Space between glyph edges and advance box",
+    {GlyphGuideId::Strikeout, "strikeout",
+     QT_TRANSLATE_NOOP("GlyphInspectorWidget", "Strike"),
+     QT_TRANSLATE_NOOP("GlyphInspectorWidget",
+                       "Strikeout — Strikethrough position and thickness"),
+     Qt::DashLine, true},
+    {GlyphGuideId::Advance, "advance",
+     QT_TRANSLATE_NOOP("GlyphInspectorWidget", "Advance"),
+     QT_TRANSLATE_NOOP("GlyphInspectorWidget",
+                       "Advance Width — Origin and horizontal advance to the "
+                       "next glyph"),
+     Qt::DashLine, true},
+    {GlyphGuideId::Bearings, "bearings",
+     QT_TRANSLATE_NOOP("GlyphInspectorWidget", "Bearings"),
+     QT_TRANSLATE_NOOP("GlyphInspectorWidget",
+                       "Side Bearings (LSB / RSB) — Space between glyph edges "
+                       "and advance box"),
      Qt::DotLine, false},
-    {GlyphGuideId::BBox, "bbox", "BBox",
-     "Bounding Box — Tight rectangle enclosing the drawn glyph outline",
+    {GlyphGuideId::BBox, "bbox",
+     QT_TRANSLATE_NOOP("GlyphInspectorWidget", "BBox"),
+     QT_TRANSLATE_NOOP("GlyphInspectorWidget",
+                       "Bounding Box — Tight rectangle enclosing the drawn "
+                       "glyph outline"),
      Qt::DashDotLine, false},
-    {GlyphGuideId::Center, "center", "Center",
-     "Center Axis — Vertical midpoint of the preview canvas", Qt::DotLine,
-     false},
+    {GlyphGuideId::Center, "center",
+     QT_TRANSLATE_NOOP("GlyphInspectorWidget", "Center"),
+     QT_TRANSLATE_NOOP("GlyphInspectorWidget",
+                       "Center Axis — Vertical midpoint of the preview "
+                       "canvas"),
+     Qt::DotLine, false},
 }};
 
 const GlyphGuideSpec &guideSpec(GlyphGuideId id)
@@ -296,6 +329,7 @@ private:
 };
 
 class ToggleAllGuidesButton : public fontui::CompactActionButton {
+    Q_OBJECT
 public:
     ToggleAllGuidesButton(qreal dpr, QWidget *parent = nullptr)
         : CompactActionButton(tr("Hide All"), dpr, parent, false)
@@ -1596,8 +1630,8 @@ void GlyphInspectorWidget::createUI()
     m_main_layout->setSpacing(pad);
 
     // No selection label
-    m_label_no_selection
-        = new QLabel("Select a character from the Characters tab", this);
+    m_label_no_selection = new QLabel(
+        tr("Select a character from the Characters tab"), this);
     m_label_no_selection->setAlignment(Qt::AlignCenter);
     m_label_no_selection->setWordWrap(true);
     syncEmptyLabelFont();
@@ -1605,7 +1639,7 @@ void GlyphInspectorWidget::createUI()
     m_main_layout->addWidget(m_label_no_selection, 1);
 
     // Unicode Information group
-    m_group_unicode = new QGroupBox("Unicode Information", this);
+    m_group_unicode = new QGroupBox(tr("Unicode Information"), this);
     auto unicode_layout = new QFormLayout(m_group_unicode);
     unicode_layout->setFieldGrowthPolicy(QFormLayout::ExpandingFieldsGrow);
     m_label_unicode_value   = new QLabel(this);
@@ -1614,13 +1648,13 @@ void GlyphInspectorWidget::createUI()
     configureValueLabel(m_label_unicode_value);
     configureValueLabel(m_label_unicode_decimal);
     configureValueLabel(m_label_unicode_block);
-    unicode_layout->addRow("Code Point:", m_label_unicode_value);
-    unicode_layout->addRow("Decimal:", m_label_unicode_decimal);
-    unicode_layout->addRow("Block:", m_label_unicode_block);
+    unicode_layout->addRow(tr("Code Point:"), m_label_unicode_value);
+    unicode_layout->addRow(tr("Decimal:"), m_label_unicode_decimal);
+    unicode_layout->addRow(tr("Block:"), m_label_unicode_block);
     m_main_layout->addWidget(m_group_unicode);
 
     // Glyph Metrics group
-    m_group_glyph = new QGroupBox("Glyph Metrics", this);
+    m_group_glyph = new QGroupBox(tr("Glyph Metrics"), this);
     auto glyph_layout = new QFormLayout(m_group_glyph);
     glyph_layout->setFieldGrowthPolicy(QFormLayout::ExpandingFieldsGrow);
     m_label_glyph_id      = new ElidingValueLabel(this);
@@ -1635,16 +1669,16 @@ void GlyphInspectorWidget::createUI()
     configureValueLabel(m_label_bearings);
     configureValueLabel(m_label_contours);
     configureValueLabel(m_label_points);
-    glyph_layout->addRow("Glyph ID:", m_label_glyph_id);
-    glyph_layout->addRow("Advance Width:", m_label_advance_width);
-    glyph_layout->addRow("Bounding Box:", m_label_bbox);
-    glyph_layout->addRow("Bearings:", m_label_bearings);
-    glyph_layout->addRow("Contours:", m_label_contours);
-    glyph_layout->addRow("Points:", m_label_points);
+    glyph_layout->addRow(tr("Glyph ID:"), m_label_glyph_id);
+    glyph_layout->addRow(tr("Advance Width:"), m_label_advance_width);
+    glyph_layout->addRow(tr("Bounding Box:"), m_label_bbox);
+    glyph_layout->addRow(tr("Bearings:"), m_label_bearings);
+    glyph_layout->addRow(tr("Contours:"), m_label_contours);
+    glyph_layout->addRow(tr("Points:"), m_label_points);
     m_main_layout->addWidget(m_group_glyph);
 
     // Font Metrics group
-    m_group_font = new QGroupBox("Font Metrics", this);
+    m_group_font = new QGroupBox(tr("Font Metrics"), this);
     auto font_layout = new QFormLayout(m_group_font);
     font_layout->setFieldGrowthPolicy(QFormLayout::ExpandingFieldsGrow);
     m_label_ascent       = new QLabel(this);
@@ -1659,28 +1693,28 @@ void GlyphInspectorWidget::createUI()
     configureValueLabel(m_label_units_per_em);
     configureValueLabel(m_label_underline);
     configureValueLabel(m_label_strikeout);
-    font_layout->addRow("Ascent:", m_label_ascent);
-    font_layout->addRow("Descent:", m_label_descent);
-    font_layout->addRow("Line Gap:", m_label_line_gap);
-    font_layout->addRow("Units per Em:", m_label_units_per_em);
-    font_layout->addRow("Underline:", m_label_underline);
-    font_layout->addRow("Strikeout:", m_label_strikeout);
+    font_layout->addRow(tr("Ascent:"), m_label_ascent);
+    font_layout->addRow(tr("Descent:"), m_label_descent);
+    font_layout->addRow(tr("Line Gap:"), m_label_line_gap);
+    font_layout->addRow(tr("Units per Em:"), m_label_units_per_em);
+    font_layout->addRow(tr("Underline:"), m_label_underline);
+    font_layout->addRow(tr("Strikeout:"), m_label_strikeout);
     m_main_layout->addWidget(m_group_font);
 
     // Visual Preview group
-    m_group_preview     = new QGroupBox("Visual Preview", this);
+    m_group_preview     = new QGroupBox(tr("Visual Preview"), this);
     auto preview_layout = new QVBoxLayout(m_group_preview);
 
     auto *pills_host = new GuidePillsHost(m_dpr, this);
     auto *flow       = static_cast<fontui::FlowLayout *>(pills_host->layout());
     m_guide_pills.reserve(int(kGuideSpecs.size()));
     for (const GlyphGuideSpec &spec : kGuideSpecs) {
-        auto *pill = new GuidePillButton(QString::fromLatin1(spec.label), m_dpr,
-                                         false, spec.id, pills_host);
+        auto *pill = new GuidePillButton(tr(spec.label), m_dpr, false, spec.id,
+                                         pills_host);
         pill->setObjectName(
             QStringLiteral("guide_pill_%1").arg(QLatin1String(spec.key)));
         pill->setChecked(!m_hidden_guides.contains(spec.id));
-        pill->setToolTip(QString::fromUtf8(spec.tooltip));
+        pill->setToolTip(tr(spec.tooltip));
         const GlyphGuideId id = spec.id;
         connect(pill, &QPushButton::toggled, this, [this, id](bool on) {
             if (on) {
@@ -1887,22 +1921,20 @@ void GlyphInspectorWidget::syncGuideControls(bool animate)
         }
         if (id == GlyphGuideId::Underline && avail) {
             pill->setToolTip(
-                QStringLiteral(
-                    "Underline (pos %1 / thick %2 FUnits) — Text underline "
-                    "position and thickness")
+                tr("Underline (pos %1 / thick %2 FUnits) — Text underline "
+                   "position and thickness")
                     .arg(m_deco_metrics.underline_pos)
                     .arg(m_deco_metrics.underline_thick));
         }
         else if (id == GlyphGuideId::Strikeout && avail) {
             pill->setToolTip(
-                QStringLiteral(
-                    "Strikeout (pos %1 / size %2 FUnits) — Strikethrough "
-                    "position and thickness")
+                tr("Strikeout (pos %1 / size %2 FUnits) — Strikethrough "
+                   "position and thickness")
                     .arg(m_deco_metrics.strikeout_pos)
                     .arg(m_deco_metrics.strikeout_size));
         }
         else {
-            pill->setToolTip(QString::fromUtf8(guideSpec(id).tooltip));
+            pill->setToolTip(tr(guideSpec(id).tooltip));
         }
     }
     updateToggleAllButton(availability);
@@ -2133,7 +2165,7 @@ void GlyphInspectorWidget::updateLabels()
                               .arg(m_metrics.bounding_box.y(), 0, 'f', 1)
                               .arg(m_metrics.bounding_box.width(), 0, 'f', 1)
                               .arg(m_metrics.bounding_box.height(), 0, 'f', 1));
-    m_label_bearings->setText(QString("Left %1, Right %2")
+    m_label_bearings->setText(tr("Left %1, Right %2")
                                   .arg(m_metrics.left_bearing, 0, 'f', 2)
                                   .arg(m_metrics.right_bearing, 0, 'f', 2));
     m_label_contours->setText(
@@ -2153,14 +2185,16 @@ void GlyphInspectorWidget::updateLabels()
     m_label_units_per_em->setText(upem > 0 ? QString::number(upem) : "N/A");
     m_label_underline->setText(
         m_deco_metrics.has_underline
-            ? QString("pos %1 / thick %2 (FUnits)")
+            ? tr("pos %1 / thick %2 (FUnits)")
                   .arg(m_deco_metrics.underline_pos)
                   .arg(m_deco_metrics.underline_thick)
             : QStringLiteral("N/A"));
     m_label_strikeout->setText(
         m_deco_metrics.has_strikeout
-            ? QString("pos %1 / size %2 (FUnits)")
+            ? tr("pos %1 / size %2 (FUnits)")
                   .arg(m_deco_metrics.strikeout_pos)
                   .arg(m_deco_metrics.strikeout_size)
             : QStringLiteral("N/A"));
 }
+
+#include "glyphinspectorwidget.moc"
