@@ -250,6 +250,7 @@ private slots:
 
     void openTypeFeatureParserGroupsPriorityAndParams();
     void openTypePillsIsolationSpacingResetAndNonPersistence();
+    void toolbarResetClearsOpenTypeOverrides();
     void glyphOutlineExtractionMatchesQtAndVariableAxes();
     void glyphInspectorShowOutlinePointsUiAndIniPersistence();
     void characterWidgetHandlesUninitializedFontSafely();
@@ -2717,6 +2718,60 @@ void ViewerTest::openTypePillsIsolationSpacingResetAndNonPersistence()
             }
         }
     }
+}
+
+void ViewerTest::toolbarResetClearsOpenTypeOverrides()
+{
+    const QString roboto_vf = fixturePath("Roboto-VariableFont_wdth,wght.ttf");
+    QVERIFY(!roboto_vf.isEmpty());
+
+    FontWidget view;
+    QVERIFY(view.init(roboto_vf));
+
+    auto *text_tab = view.findChild<TextPreviewTab *>();
+    auto *tb_reset = view.findChild<QPushButton *>(
+        QStringLiteral("text_toolbar_reset_btn"));
+    auto *feat_btn = view.findChild<QPushButton *>(
+        QStringLiteral("text_features_btn"));
+    auto *ot_clear = view.findChild<QPushButton *>(
+        QStringLiteral("opentype_reset_btn"));
+    QVERIFY(text_tab != nullptr && tb_reset != nullptr && feat_btn != nullptr
+            && ot_clear != nullptr);
+    QVERIFY(tb_reset->isHidden());
+
+    QByteArray tag;
+    for (QPushButton *pill : view.featurePillButtons()) {
+        const QByteArray candidate = pill->text().left(4).toLatin1();
+        if (!candidate.isEmpty() && !pill->isChecked()) {
+            tag = candidate;
+            break;
+        }
+    }
+    QVERIFY(!tag.isEmpty());
+    const bool initial_on = view.isFeatureEnabled(tag);
+
+    feat_btn->click();
+    QApplication::processEvents();
+    view.setFeatureEnabled(tag, !initial_on);
+    QApplication::processEvents();
+    QVERIFY(text_tab->hasOpenTypeOverrides());
+    QVERIFY(!ot_clear->isHidden());
+    QVERIFY(!tb_reset->isHidden());
+
+    view.setLineHeight(2.0);
+    view.setLetterSpacing(2.0);
+    view.setInvertPreview(true);
+    QApplication::processEvents();
+
+    tb_reset->click();
+    QApplication::processEvents();
+    QCOMPARE(view.isFeatureEnabled(tag), initial_on);
+    QVERIFY(!text_tab->hasOpenTypeOverrides());
+    QVERIFY(ot_clear->isHidden());
+    QVERIFY(tb_reset->isHidden());
+    QCOMPARE(view.getLineHeight(), 1.4);
+    QCOMPARE(view.getLetterSpacing(), 0.0);
+    QVERIFY(!view.isInvertPreview());
 }
 
 void ViewerTest::glyphOutlineExtractionMatchesQtAndVariableAxes()

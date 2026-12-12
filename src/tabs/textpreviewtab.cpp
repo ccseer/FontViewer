@@ -626,7 +626,7 @@ TextPreviewTab::TextPreviewTab(QWidget *parent) : QWidget(parent)
     m_btn_reset = new fontui::CompactActionButton(tr("Reset"), m_dpr,
                                                   this, false);
     m_btn_reset->setObjectName(QStringLiteral("text_toolbar_reset_btn"));
-    m_btn_reset->setToolTip(tr("Reset text preview parameters"));
+    m_btn_reset->setToolTip(tr("Reset text preview"));
     m_btn_reset->hide();
 
     m_toolbar = new TextToolbar(m_combo_preset, line_host, space_host, m_btn_aa,
@@ -712,6 +712,7 @@ TextPreviewTab::TextPreviewTab(QWidget *parent) : QWidget(parent)
     connect(m_features_bar, &OpenTypeFeaturesBar::sigFeaturesChanged, this,
             [this]() {
                 syncFeaturesDrawerState();
+                updateResetButtonState();
                 emit sigFeaturesChanged();
             });
     connect(m_features_bar, &OpenTypeFeaturesBar::sigInteractionClearFocus,
@@ -1286,7 +1287,7 @@ bool TextPreviewTab::hasCustomState() const
 {
     return !qFuzzyCompare(m_line_height, 1.4)
            || !qFuzzyIsNull(m_letter_spacing)
-           || m_invert_preview;
+           || m_invert_preview || hasOpenTypeOverrides();
 }
 
 void TextPreviewTab::updateResetButtonState()
@@ -1304,6 +1305,7 @@ void TextPreviewTab::updateResetButtonState()
 
 void TextPreviewTab::resetPreviewSettings()
 {
+    resetOpenTypeFeatures();
     setLineHeight(1.4);
     setLetterSpacing(0.0);
     setInvertPreview(false);
