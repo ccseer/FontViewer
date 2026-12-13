@@ -8,6 +8,8 @@
 #include <QOperatingSystemVersion>
 #include <QPalette>
 #include <QPushButton>
+#include <QTabBar>
+#include <QTabWidget>
 #include <QVector>
 #include <QWidget>
 #include <QtGlobal>
@@ -163,6 +165,36 @@ private:
     QString m_sample_width_text;
     bool m_modified     = false;
     bool m_syncing_font = false;
+};
+
+// Sizes tabs for Seer Host MaterialStyle::drawControl_tab (12*dpr pixel label
+// font and 12*dpr horizontal padding on each side) when base style sizing uses
+// a smaller widget/screen font.
+class HostTabBar : public QTabBar {
+public:
+    explicit HostTabBar(QWidget *parent = nullptr);
+
+    void setDpr(qreal dpr);
+
+protected:
+    QSize tabSizeHint(int index) const override;
+    QSize minimumTabSizeHint(int index) const override;
+    void changeEvent(QEvent *event) override;
+
+private:
+    void refreshMetrics();
+
+    qreal m_dpr = 1.0;
+};
+
+class HostTabWidget : public QTabWidget {
+public:
+    explicit HostTabWidget(QWidget *parent = nullptr);
+
+    void setDpr(qreal dpr);
+
+private:
+    HostTabBar *m_bar = nullptr;
 };
 
 QFont scaledCaptionFont(const QWidget *widget,

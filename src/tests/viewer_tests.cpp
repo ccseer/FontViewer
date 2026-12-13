@@ -302,6 +302,7 @@ private slots:
     void p1OffTabClearSelectionStripAndP2GlyphIdReset();
     void tabHeightForWidthDoesNotInflateMinimumHeight();
     void i18nLoadsAtInitialization();
+    void i18nTabBarSizingFitsHostScaledLabels();
 };
 
 void ViewerTest::escReleaseRunsAfterTheEventLoop()
@@ -7345,6 +7346,95 @@ void ViewerTest::i18nLoadsAtInitialization()
     host = nullptr;
     QApplication::processEvents();
     QCOMPARE(tabs->tabText(0), QString::fromUtf8("文本"));
+}
+
+void ViewerTest::i18nTabBarSizingFitsHostScaledLabels()
+{
+    const QString font_path = fixturePath("Roboto-Regular.ttf");
+    QVERIFY(!font_path.isEmpty());
+
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString host_qm = dir.filePath(QStringLiteral("zh_CN.qm"));
+    QVERIFY(QFile::copy(QStringLiteral(":/i18n/zh_CN.qm"), host_qm));
+    auto *host_tr = new QTranslator(qApp);
+    auto tr_cleanup = qScopeGuard([&host_tr]() {
+        if (host_tr) {
+            QCoreApplication::removeTranslator(host_tr);
+            delete host_tr;
+        }
+    });
+    QVERIFY(host_tr->load(host_qm));
+    QVERIFY(QCoreApplication::installTranslator(host_tr));
+
+    QTemporaryDir ini_dir;
+    QVERIFY(ini_dir.isValid());
+    ViewOptionsPrivate d;
+    d.dpr         = 1.5;
+    d.theme       = 0;
+    d.path        = font_path;
+    d.viewer_type = "fontviewer";
+    ViewOptions opts;
+    opts.d_ptr = &d;
+
+    // Simulate a 12 px logical host font while m_dpr == 1.5 (host paints tab
+    // labels at 18 px with 18 px horizontal padding per side).
+    const QFont orig_app_font = QApplication::font();
+    auto font_cleanup = qScopeGuard([&orig_app_font]() {
+        QApplication::setFont(orig_app_font);
+    });
+    QFont small_font = orig_app_font;
+    small_font.setPixelSize(12);
+    QApplication::setFont(small_font);
+
+    TestFontViewer viewer(ini_dir.filePath(QStringLiteral("fontviewer.ini")));
+    viewer.load(nullptr, &opts);
+    viewer.resize(viewer.getContentSize());
+    viewer.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&viewer));
+    QApplication::processEvents();
+
+    auto *tabs      = viewer.findChild<QTabWidget *>();
+    auto *chars_tab = viewer.findChild<CharactersTab *>();
+    QVERIFY(tabs && chars_tab);
+    QTabBar *bar = tabs->tabBar();
+    QVERIFY(bar != nullptr);
+    QCOMPARE(bar->count(), 5);
+
+    emit chars_tab->selectionChangedCodePoint(0x0047u);
+    QApplication::processEvents();
+    QCOMPARE(tabs->tabText(4), QString::fromUtf8("字形检查器 - U+0047"));
+
+    const qreal scale = bar->devicePixelRatioF() <= 1.05 ? 1.5 : 1.0;
+    QFont draw_font   = bar->font();
+    draw_font.setPixelSize(qMax(1, qCeil(12.0 * scale)));
+    const QFontMetrics draw_fm(draw_font);
+
+    for (int i = 0; i < bar->count(); ++i) {
+        const QRect r = bar->tabRect(i);
+        const QSize text_sz
+            = draw_fm.size(Qt::TextShowMnemonic, bar->tabText(i));
+        const int min_w = text_sz.width() + fontui::dp(24, scale);
+        const int min_h = draw_fm.height() + fontui::dp(6, scale);
+        QVERIFY2(r.width() >= min_w,
+                 qPrintable(QStringLiteral("tab %1 width %2 < %3")
+                                .arg(i)
+                                .arg(r.width())
+                                .arg(min_w)));
+        QVERIFY2(r.height() >= min_h,
+                 qPrintable(QStringLiteral("tab %1 height %2 < %3")
+                                .arg(i)
+                                .arg(r.height())
+                                .arg(min_h)));
+    }
+    QVERIFY2(bar->width() >= bar->tabRect(bar->count() - 1).right() + 1,
+             qPrintable(QStringLiteral("bar width %1 < last tab right %2")
+                            .arg(bar->width())
+                            .arg(bar->tabRect(bar->count() - 1).right() + 1)));
+
+    emit chars_tab->selectionChangedCodePoint(0u);
+    QApplication::processEvents();
+    QCOMPARE(tabs->tabText(4), QString::fromUtf8("字形检查器"));
 }
 
 

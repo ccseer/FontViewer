@@ -677,6 +677,85 @@ void ValueBadge::updateMetrics()
     setFixedSize(sizeHint());
 }
 
+HostTabBar::HostTabBar(QWidget *parent) : QTabBar(parent)
+{
+}
+
+void HostTabBar::setDpr(qreal dpr)
+{
+    const qreal clamped = clampDpr(dpr);
+    if (qFuzzyCompare(m_dpr, clamped)) {
+        return;
+    }
+    m_dpr = clamped;
+    refreshMetrics();
+}
+
+QSize HostTabBar::tabSizeHint(int index) const
+{
+    const QSize base = QTabBar::tabSizeHint(index);
+    if (index < 0 || index >= count()) {
+        return base;
+    }
+
+    const qreal dev_dpr = devicePixelRatioF();
+    const qreal scale   = dev_dpr <= 1.05 ? m_dpr : 1.0;
+    const int target_px = qMax(1, qCeil(12.0 * scale));
+
+    QFont f = font();
+    if (f.pixelSize() <= 0 || f.pixelSize() < target_px) {
+        f.setPixelSize(target_px);
+    }
+    const QFontMetrics fm(f);
+    const QSize text_sz = fm.size(Qt::TextShowMnemonic, tabText(index));
+    const int icon_w    = tabIcon(index).isNull()
+                              ? 0
+                              : (iconSize().width() + dp(6, scale));
+    const int req_w     = text_sz.width() + icon_w + dp(24, scale) + 2;
+    const int req_h     = fm.height() + dp(6, scale);
+    return base.expandedTo(QSize(req_w, req_h));
+}
+
+QSize HostTabBar::minimumTabSizeHint(int index) const
+{
+    const QSize base = QTabBar::minimumTabSizeHint(index);
+    if (elideMode() == Qt::ElideNone) {
+        return base.expandedTo(tabSizeHint(index));
+    }
+    return base;
+}
+
+void HostTabBar::changeEvent(QEvent *event)
+{
+    QTabBar::changeEvent(event);
+    if (event->type() == QEvent::FontChange
+        || event->type() == QEvent::ApplicationFontChange
+        || event->type() == QEvent::StyleChange) {
+        updateGeometry();
+    }
+}
+
+void HostTabBar::refreshMetrics()
+{
+    QEvent ev(QEvent::StyleChange);
+    QTabBar::changeEvent(&ev);
+    updateGeometry();
+    update();
+}
+
+HostTabWidget::HostTabWidget(QWidget *parent) : QTabWidget(parent)
+{
+    m_bar = new HostTabBar(this);
+    setTabBar(m_bar);
+}
+
+void HostTabWidget::setDpr(qreal dpr)
+{
+    if (m_bar) {
+        m_bar->setDpr(dpr);
+    }
+}
+
 QFont scaledCaptionFont(const QWidget *widget,
                         qreal dpr,
                         qreal delta_pt,

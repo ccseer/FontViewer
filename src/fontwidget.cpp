@@ -391,6 +391,9 @@ void FontWidget::updateLayoutMetrics()
         ui->gridLayout->setContentsMargins(pad, pad, pad, pad);
         ui->gridLayout->setSpacing(fontui::dp(6, m_dpr));
     }
+    if (ui && ui->tabWidget) {
+        ui->tabWidget->setDpr(m_dpr);
+    }
     if (m_axes_bar) {
         m_axes_bar->setDpr(m_dpr);
     }
@@ -666,7 +669,7 @@ void FontWidget::syncCharacterCodePoints()
         m_wnd_gi->clearSelection();
         const int tab_index = ui->tabWidget->indexOf(m_tab_gi);
         if (tab_index != -1) {
-            ui->tabWidget->setTabText(tab_index, "Glyph Inspector");
+            ui->tabWidget->setTabText(tab_index, tr("Glyph Inspector"));
         }
     }
 }
